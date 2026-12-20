@@ -3,11 +3,13 @@ create table if not exists teams(id text primary key, club text not null, grp te
 create table if not exists models(
   id text primary key, team_id text not null references teams(id), title text not null, image text not null,
   version text not null default 'regular', price int check (price is null or price > 0),
-  active boolean not null default false, sort int not null default 0, updated_at timestamptz not null default now());
+  active boolean not null default false, sort int not null default 0, updated_at timestamptz not null default now(),
+  assets jsonb, source text);
 create table if not exists variants(model_id text not null references models(id), size text not null,
   stock int not null default 0 check (stock >= 0), primary key(model_id,size));
 create table if not exists settings(key text primary key, value jsonb not null);
 create table if not exists shipping_zones(region text primary key, fee int not null default 0 check (fee >= 0),
+  fee_multi int not null default 0 check (fee_multi >= 0), carrier text not null default '',
   enabled boolean not null default false, eta text not null default '');
 create table if not exists coupons(code text primary key, kind text not null check (kind in ('pct','amount')),
   value int not null check (value > 0), active boolean not null default true, min_subtotal int not null default 0,

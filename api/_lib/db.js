@@ -2,6 +2,7 @@
 import postgres from 'postgres';
 import { SCHEMA } from './schema.js';
 import seed from './seed-catalog.js';
+import { SEED_ZONES, SEED_STORE } from './seed-store.js';
 
 let impl = null;
 let ready = null;
@@ -41,14 +42,18 @@ async function migrate(d) {
   await d.exec(SCHEMA);
   const [{ n }] = await d.query('select count(*)::int as n from models');
   if (n > 0) return;
-  // Siembra: equipos y modelos fotografiados, SIN precio publicado ni stock. El dueño confirma ambos en el panel.
+  // Siembra única: catálogo de Pasión Fútbol a $19.990 con 1 unidad por talla disponible (aprobado por el dueño),
+  // tarifas de despacho por zona y datos de la tienda. Después todo se administra en el panel.
   await d.tx(async t => {
     let i = 0;
     for (const team of seed.teams) await t.query('insert into teams(id,club,grp,sort) values($1,$2,$3,$4) on conflict do nothing', [team.id, team.club, team.group, i++]);
     i = 0;
     for (const m of seed.models) {
-      await t.query('insert into models(id,team_id,title,image,version,sort) values($1,$2,$3,$4,$5,$6) on conflict do nothing', [m.id, m.team, m.title, m.image, m.version, i++]);
-      for (const s of ['S', 'M', 'L', 'XL', 'XXL']) await t.query('insert into variants(model_id,size,stock) values($1,$2,0) on conflict do nothing', [m.id, s]);
+      await t.query('insert into models(id,team_id,title,image,price,active,sort,assets,source) values($1,$2,$3,$4,$5,true,$6,$7::text::jsonb,$8) on conflict do nothing',
+        [m.id, m.team, m.title, m.image, m.price, i++, m.assets ? JSON.stringify(m.assets) : null, m.source]);
+      for (const s of ['S', 'M', 'L', 'XL', 'XXL']) await t.query('insert into variants(model_id,size,stock) values($1,$2,$3) on conflict do nothing', [m.id, s, m.stock[s] ?? 0]);
     }
+    for (const z of SEED_ZONES) await t.query('insert into shipping_zones(region,fee,fee_multi,carrier,enabled,eta) values($1,$2,$3,$4,true,$5) on conflict do nothing', [z.region, z.fee, z.fee_multi, z.carrier, z.eta]);
+    await t.query("insert into settings(key,value) values('store',$1::text::jsonb) on conflict do nothing", [JSON.stringify(SEED_STORE)]);
   });
 }

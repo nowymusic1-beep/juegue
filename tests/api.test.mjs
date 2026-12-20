@@ -44,19 +44,40 @@ test('el panel exige clave', async () => {
   assert.equal((await api('/api/admin?action=product.update', { method: 'POST', body: {}, headers: { cookie } })).status, 403, 'sin cabecera anti-CSRF');
 });
 
-test('catálogo real vacío hasta que el dueño publica precio y stock', async () => {
-  assert.equal((await api('/api/catalog')).data.models.length, 0);
+test('catálogo sembrado: camisetas de Pasión Fútbol a $19.990, solo tallas disponibles', async () => {
+  const cat = (await api('/api/catalog')).data;
+  assert.equal(cat.models.length, 57);
+  assert.ok(cat.models.every(m => m.price === 19990));
+  const negra = cat.models.find(m => m.id === 'colo-colo-62');
+  assert.deepEqual(negra.sizes, { S: 0, M: 1, L: 0, XL: 0, XXL: 0 }, 'Colo-Colo negra solo en M, como en Pasión Fútbol');
+  assert.equal(cat.models.find(m => m.id === 'pf-247768').assets.back, 'pf/pf-247768-espalda.webp', 'UC con fotos de Pasión Fútbol');
+  assert.equal(cat.zones.find(z => z.region === 'Metropolitana').fee, 3100);
+  assert.ok(cat.zones.find(z => z.region === 'Valparaíso').communes.includes('Viña del Mar'));
+  assert.ok(!cat.zones.find(z => z.region === 'Valparaíso').communes.includes('Isla de Pascua'));
+  assert.match(cat.store.despacho, /49\.990/);
   assert.equal((await adm('product.update', { id: 'colo-colo-62', price: null, active: true })).status, 400, 'no se publica sin precio');
+});
+
+test('tarifas Blue Express por zona: 1 camiseta y 2 o más', async () => {
+  const q = (items, region) => api('/api/quote', { method: 'POST', body: { items, region } }).then(r => r.data);
+  const uno = await q([{ model: 'pf-247768', size: 'M', qty: 1 }], 'Metropolitana');
+  assert.equal(uno.shipping, 3100); assert.equal(uno.carrier, 'Blue Express'); assert.equal(uno.total, 23090);
+  const dos = await q([{ model: 'pf-247768', size: 'M', qty: 1 }, { model: 'pf-247768', size: 'L', qty: 1 }], 'Magallanes');
+  assert.equal(dos.shipping, 9500); assert.equal(dos.total, 49480);
+  const tres = await q([{ model: 'pf-247768', size: 'S', qty: 1 }, { model: 'pf-247768', size: 'M', qty: 1 }, { model: 'pf-247768', size: 'L', qty: 1 }], 'Magallanes');
+  assert.equal(tres.shipping, 0, '3 camisetas = $59.970 > $49.990');
+  const bad = await api('/api/checkout', { method: 'POST', body: { idempotencyKey: key(), items: [{ model: 'pf-247768', size: 'M', qty: 1 }], customer: customer({ comuna: 'Viña del Mar' }) } });
+  assert.equal(bad.status, 400); assert.deepEqual(bad.data.fields, ['comuna'], 'la comuna debe ser de la región');
 });
 
 test('carga de datos de prueba desde el panel', async () => {
   // Datos de prueba: dos modelos con precios elegidos para probar el umbral de envío.
   assert.equal((await adm('product.update', { id: 'colo-colo-62', price: 59990, active: true, stock: { S: 0, M: 5, L: 1, XL: 0, XXL: 0 } })).status, 200);
   assert.equal((await adm('product.update', { id: 'barcelona-1', price: 59991, active: true, stock: { M: 3 } })).status, 200);
-  assert.equal((await adm('shipping.update', { zones: [{ region: 'Metropolitana', fee: 3990, enabled: true, eta: '1 a 3 días hábiles' }] })).status, 200);
+  assert.equal((await adm('shipping.update', { zones: [{ region: 'Metropolitana', fee: 3990, fee_multi: 3990, carrier: 'Blue Express', enabled: true, eta: '1 a 3 días hábiles' }, { region: 'Magallanes', fee: 5200, fee_multi: 9500, carrier: 'Blue Express', enabled: false, eta: '' }] })).status, 200);
   assert.equal((await adm('coupon.save', { code: 'MENOS10MIL', kind: 'amount', value: 10000 })).status, 200);
   const cat = (await api('/api/catalog')).data;
-  assert.deepEqual(cat.models.map(m => m.id).sort(), ['barcelona-1', 'colo-colo-62']);
+  assert.equal(cat.models.find(m => m.id === 'colo-colo-62').sizes.M, 5);
   assert.equal(cat.models.find(m => m.id === 'colo-colo-62').sizes.S, 0);
 });
 

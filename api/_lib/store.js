@@ -4,6 +4,7 @@ import { computeTotals, REGIONS, MAX_QTY_PER_LINE, clp } from './pricing.js';
 import { httpError, randomCode } from './http.js';
 import { activeProvider, provider as providerByName, paymentsReason } from './payments/index.js';
 import { queueConfirmation, flushOutbox } from './mail.js';
+import { COMMUNES } from './communes.js';
 
 export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
 const HOLD_MINUTES = 45;      // reserva de stock mientras el cliente paga
@@ -15,12 +16,12 @@ const log = (t, orderId, msg) => t.query('insert into order_log(order_id,msg) va
 export async function publicCatalog(d) {
   await releaseExpired(d);
   const rows = await d.query(`
-    select m.id, m.team_id, m.title, m.image, m.version, m.price, t.club, t.grp, v.size, v.stock
+    select m.id, m.team_id, m.title, m.image, m.version, m.price, m.assets, t.club, t.grp, v.size, v.stock
     from models m join teams t on t.id=m.team_id join variants v on v.model_id=m.id
     where m.active and m.price is not null order by t.sort, m.sort`);
   const models = new Map();
   for (const r of rows) {
-    const m = models.get(r.id) ?? { id: r.id, team: r.team_id, club: r.club, group: r.grp, title: r.title, image: r.image, version: r.version, price: r.price, sizes: {} };
+    const m = models.get(r.id) ?? { id: r.id, team: r.team_id, club: r.club, group: r.grp, title: r.title, image: r.image, assets: r.assets, version: r.version, price: r.price, sizes: {} };
     m.sizes[r.size] = Math.min(r.stock, MAX_QTY_PER_LINE); // no se publica el stock exacto sobre 10
     models.set(r.id, m);
   }
@@ -29,9 +30,9 @@ export async function publicCatalog(d) {
 }
 
 export async function zones(d) {
-  const rows = await d.query('select region, fee, enabled, eta from shipping_zones');
+  const rows = await d.query('select region, fee, fee_multi, carrier, enabled, eta from shipping_zones');
   const by = Object.fromEntries(rows.map(r => [r.region, r]));
-  return REGIONS.map(region => by[region] ?? { region, fee: 0, enabled: false, eta: '' });
+  return REGIONS.map(region => by[region] ?? { region, fee: 0, fee_multi: 0, carrier: '', enabled: false, eta: '' });
 }
 
 // ---------- Cotización ----------
@@ -95,7 +96,7 @@ function cleanCustomer(c = {}) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(out.email)) bad.push('email');
   if (!/^\+?\d{8,12}$/.test(out.phone)) bad.push('phone');
   if (!REGIONS.includes(out.region)) bad.push('region');
-  if (out.comuna.length < 2) bad.push('comuna');
+  if (!COMMUNES[out.region]?.includes(out.comuna)) bad.push('comuna');
   if (out.address.length < 5) bad.push('address');
   if (bad.length) throw Object.assign(httpError(400, 'Revisa los datos de despacho.'), { extra: { fields: bad } });
   return out;

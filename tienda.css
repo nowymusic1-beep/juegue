@@ -66,3 +66,5 @@
  #adminPane .ordersTable td:nth-child(6){text-align:right;font-weight:900}
 }
 #childTab[hidden],#ninos[hidden],a[href="#ninos"][hidden]{display:none!important}
+.carriers{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}.carriers img{height:22px;width:auto;max-width:92px;background:#fff;border-radius:5px;padding:3px 6px;object-fit:contain}
+.trust .carriers img,footer .carriers img{height:20px}

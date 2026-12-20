@@ -21,6 +21,14 @@
     try {
       shop = await getJSON('/api/catalog');
       live = new Map(shop.models.map(m => [m.id, m]));
+      // Modelos del servidor → grilla y ficha (fotos nuevas con frente y espalda).
+      for (const m of shop.models) {
+        const list = photoModels[m.team] ??= [];
+        const known = list.find(x => x.id === m.id);
+        if (known) known.title = m.title;
+        else list.push({ id: m.id, title: m.title, image: m.assets?.front ?? m.image, back: true });
+        if (m.assets) detailAssets[m.id] = { front: m.assets.front, back: m.assets.back };
+      }
     } catch (e) {
       live = new Map();
       qs('catalogNote').textContent = 'No pudimos cargar el stock. Recarga la página o escríbenos por WhatsApp.';
@@ -39,7 +47,7 @@
     if (s.despacho) qs('policyDespacho').textContent = s.despacho;
     if (s.cambios) qs('policyCambios').textContent = s.cambios;
     if (s.privacidad) qs('policyPrivacidad').textContent = s.privacidad;
-    if (s.name) qs('footLegal').textContent = '¡Juege! · ' + s.name + (s.email ? ' · ' + s.email : '');
+    if (s.name) qs('footLegal').textContent = '¡Juege! · ' + s.name + (s.rut ? ' · RUT ' + s.rut : '') + (s.email ? ' · ' + s.email : '');
   }
 
   // ---------- Totales calculados por el servidor ----------
@@ -75,8 +83,9 @@
     ship.dataset.unlocked = String(q.freeShipping);
     qs('shippingRule').textContent = q.freeShipping ? '¡Tu compra tiene envío gratis!' : 'Te faltan ' + money(q.missingForFree) + ' para el envío gratis.';
     const shipping = q.shipping == null ? (region ? 'No disponible' : 'Elige tu región') : q.shipping === 0 ? 'Gratis' : money(q.shipping);
+    const carrier = q.carrier ? ' ' + esc(q.carrier) : '';
     bill.innerHTML = row('Productos', money(q.subtotal)) + (q.discount ? row('Descuento' + (q.coupon ? ' (' + esc(q.coupon) + ')' : ''), '−' + money(q.discount), 'discount') : '')
-      + row('Envío' + (q.eta ? ' · ' + esc(q.eta) : ''), shipping) + row('Total', q.total == null ? '—' : money(q.total), 'net');
+      + row('Envío' + carrier + (q.eta ? ' · ' + esc(q.eta) : ''), shipping) + row('Total', q.total == null ? '—' : money(q.total), 'net');
     qs('cartSavings').textContent = q.coupon ? 'Cupón ' + q.coupon + ' aplicado: −' + money(q.discount) + '.' : (coupon && q.couponError) || '';
     let msg = '', ok = true;
     if (q.problems.length) { ok = false; msg = 'Hay tallas sin stock suficiente en tu carrito. Ajusta las marcadas para continuar.'; }
@@ -87,7 +96,12 @@
   }
   const waText = q => 'Hola ¡Juege!, quiero comprar:\n' + q.lines.map(l => '• ' + l.title + ' · Talla ' + l.size + ' × ' + l.qty + ' — ' + money(l.qty * l.unit_price)).join('\n') + (region ? '\nDespacho a: ' + region : '') + (q.total != null ? '\nTotal: ' + money(q.total) : '');
 
-  qs('shipRegion').addEventListener('change', e => { region = e.target.value; ls.set(LS.region, region); qs('formRegion').value = region; requestQuote(); });
+  function fillComunas(selected = '') {
+    const z = shop?.zones.find(x => x.region === qs('formRegion').value), sel = qs('formComuna');
+    sel.innerHTML = z ? '<option value="">Elige tu comuna</option>' + z.communes.map(c => '<option' + (c === selected ? ' selected' : '') + '>' + esc(c) + '</option>').join('') : '<option value="">Elige primero tu región</option>';
+  }
+  qs('formRegion').addEventListener('change', () => fillComunas());
+  qs('shipRegion').addEventListener('change', e => { region = e.target.value; ls.set(LS.region, region); qs('formRegion').value = region; fillComunas(); requestQuote(); });
   qs('couponFormCart').addEventListener('submit', e => {
     e.preventDefault(); e.stopImmediatePropagation();
     coupon = qs('couponInput').value.trim().toUpperCase(); ls.set(LS.coupon, coupon);
@@ -108,8 +122,8 @@
   qs('cart').addEventListener('click', e => { const b = e.target.closest('[data-back-step]'); if (b) { showStep(Number(b.dataset.backStep)); if (step === 1) requestQuote(); } });
   qs('goShip').addEventListener('click', () => {
     const f = qs('shipForm'), saved = ls.get(LS.customer, {});
-    for (const k of ['name', 'email', 'phone', 'comuna', 'address']) if (!f.elements[k].value && saved[k]) f.elements[k].value = saved[k];
-    f.elements.region.value = region; qs('shipFormMsg').textContent = ''; showStep(2);
+    for (const k of ['name', 'email', 'phone', 'address']) if (!f.elements[k].value && saved[k]) f.elements[k].value = saved[k];
+    f.elements.region.value = region; if (!f.elements.comuna.value) fillComunas(saved.comuna); qs('shipFormMsg').textContent = ''; showStep(2);
     (f.querySelector('input:invalid, select:invalid') || f.elements.name).focus({ preventScroll: true });
   });
 
@@ -131,7 +145,7 @@
   function drawSummary(c, q) {
     qs('paySummary').innerHTML = '<ul class="payLines">' + q.lines.map(l => '<li><span>' + esc(l.title) + ' · Talla ' + esc(l.size) + ' × ' + l.qty + '</span><b>' + money(l.qty * l.unit_price) + '</b></li>').join('') + '</ul>'
       + row('Productos', money(q.subtotal)) + (q.discount ? row('Descuento (' + esc(q.coupon) + ')', '−' + money(q.discount), 'discount') : '')
-      + row('Envío a ' + esc(c.region) + (q.eta ? ' · ' + esc(q.eta) : ''), q.shipping ? money(q.shipping) : 'Gratis') + row('Total a pagar', money(q.total), 'net grand')
+      + row('Envío a ' + esc(c.comuna) + (q.carrier ? ' · ' + esc(q.carrier) : '') + (q.eta ? ' · ' + esc(q.eta) : ''), q.shipping ? money(q.shipping) : 'Gratis') + row('Total a pagar', money(q.total), 'net grand')
       + '<p class="payAddress"><b>' + esc(c.name) + '</b><br>' + esc(c.address) + ', ' + esc(c.comuna) + '<br>' + esc(c.email) + ' · ' + esc(c.phone) + '</p>';
     qs('payNow').textContent = 'Pagar ' + money(q.total) + (shop?.payments ? ' · ' + shop.payments.label : '');
     qs('payNow').disabled = false; qs('payMsg').textContent = shop?.payments?.test ? 'Entorno de prueba: no se realizará ningún cobro.' : 'Te llevaremos al sitio seguro del medio de pago.';
@@ -251,14 +265,14 @@
         const held = {}; for (const r of d.reserved) held[r.model_id + '|' + r.size] = r.qty;
         const rows = d.products.filter(p => !productFilter || (p.title + ' ' + p.club).toLowerCase().includes(productFilter));
         pane.innerHTML = '<h3>Productos y stock</h3><p>Un modelo aparece en la tienda solo si está <b>publicado</b>, tiene <b>precio</b> y al menos una talla con stock. El stock que ves ya descuenta las unidades reservadas en pedidos esperando pago.</p><label>Buscar<input id="productFilter" value="' + esc(productFilter) + '" placeholder="Equipo o modelo"></label>'
-          + rows.map(p => '<form class="productRow" data-id="' + esc(p.id) + '"><img src="/jerseys/' + esc(p.image) + '" alt="" loading="lazy"><div><label>Nombre<input name="title" value="' + esc(p.title) + '" maxlength="90"></label><small>' + esc(p.club) + ' · ' + esc(p.id) + '</small>'
+          + rows.map(p => '<form class="productRow" data-id="' + esc(p.id) + '"><img src="/jerseys/' + esc(p.assets?.front ?? p.image) + '" alt="" loading="lazy"><div><label>Nombre<input name="title" value="' + esc(p.title) + '" maxlength="90"></label><small>' + esc(p.club) + ' · ' + esc(p.id) + '</small>'
             + '<div class="adminInputs"><label>Precio CLP<input name="price" type="number" min="1000" step="1" value="' + (p.price ?? '') + '" placeholder="Sin precio"></label><label class="check"><input type="checkbox" name="active"' + (p.active ? ' checked' : '') + '> Publicado</label></div>'
             + '<div class="stockGrid">' + p.sizes.map(s => '<label>' + s.size + '<input name="stock_' + s.size + '" type="number" min="0" max="9999" value="' + s.stock + '">' + (held[p.id + '|' + s.size] ? '<small>+' + held[p.id + '|' + s.size] + ' reservadas</small>' : '') + '</label>').join('') + '</div><button>Guardar</button></div></form>').join('');
       }
       if (t === 'shipping') {
         const d = await A('shipping');
         pane.innerHTML = '<h3>Despacho por región</h3><p>Solo se puede comprar con despacho a regiones habilitadas. El envío es gratis cuando los productos, después de descuentos, suman más de $49.990.</p><form id="shipAdmin">'
-          + table(['Región', 'Habilitada', 'Costo CLP', 'Plazo'], d.zones.map(z => '<tr data-region="' + esc(z.region) + '"><td>' + esc(z.region) + '</td><td><input type="checkbox" name="enabled"' + (z.enabled ? ' checked' : '') + ' aria-label="Habilitar ' + esc(z.region) + '"></td><td><input type="number" name="fee" min="0" step="1" value="' + z.fee + '" aria-label="Costo ' + esc(z.region) + '"></td><td><input name="eta" value="' + esc(z.eta) + '" placeholder="Ej: 2 a 4 días hábiles" aria-label="Plazo ' + esc(z.region) + '"></td></tr>')) + '<button>Guardar despacho</button></form>';
+          + table(['Región', 'Habilitada', '1 camiseta', '2 o más', 'Transportista', 'Plazo'], d.zones.map(z => '<tr data-region="' + esc(z.region) + '"><td>' + esc(z.region) + '</td><td><input type="checkbox" name="enabled"' + (z.enabled ? ' checked' : '') + ' aria-label="Habilitar ' + esc(z.region) + '"></td><td><input type="number" name="fee" min="0" step="1" value="' + z.fee + '" aria-label="Costo 1 camiseta ' + esc(z.region) + '"></td><td><input type="number" name="fee_multi" min="0" step="1" value="' + z.fee_multi + '" aria-label="Costo 2 o más ' + esc(z.region) + '"></td><td><input name="carrier" value="' + esc(z.carrier) + '" aria-label="Transportista ' + esc(z.region) + '"></td><td><input name="eta" value="' + esc(z.eta) + '" placeholder="Ej: 2 a 4 días hábiles" aria-label="Plazo ' + esc(z.region) + '"></td></tr>')) + '<button>Guardar despacho</button></form>';
       }
       if (t === 'coupons') {
         const d = await A('coupons');
@@ -270,7 +284,7 @@
         const ta = (n, l) => '<label>' + l + '<textarea name="' + n + '" rows="5">' + esc(s[n]) + '</textarea></label>';
         pane.innerHTML = '<h3>Tienda y políticas</h3><form id="storeAdmin"><div class="adminInputs"><label>Razón social o nombre del vendedor<input name="legal_name" value="' + esc(s.legal_name) + '"></label><label>RUT<input name="rut" value="' + esc(s.rut) + '"></label><label>Correo de contacto<input name="email" type="email" value="' + esc(s.email) + '"></label><label>Dirección comercial<input name="address" value="' + esc(s.address) + '"></label></div>'
           + ta('despacho', 'Política de despacho (se publica al pie)') + ta('cambios', 'Cambios y devoluciones (se publica al pie)') + ta('privacidad', 'Privacidad (se publica al pie)')
-          + '<label class="check"><input type="checkbox" name="photo_rights"' + (s.photo_rights ? ' checked' : '') + '> Confirmo que tengo derecho a usar las fotos publicadas</label><label class="check"><input type="checkbox" name="brand_rights"' + (s.brand_rights ? ' checked' : '') + '> Confirmo que puedo vender estas camisetas con las marcas y escudos que muestran</label><button>Guardar</button></form>';
+          + '<label class="check"><input type="checkbox" name="policies_reviewed"' + (s.policies_reviewed ? ' checked' : '') + '> Revisé las políticas y las apruebo para publicar</label><label class="check"><input type="checkbox" name="photo_rights"' + (s.photo_rights ? ' checked' : '') + '> Confirmo que tengo derecho a usar las fotos publicadas</label><label class="check"><input type="checkbox" name="brand_rights"' + (s.brand_rights ? ' checked' : '') + '> Confirmo que puedo vender estas camisetas con las marcas y escudos que muestran</label><button>Guardar</button></form>';
       }
     } catch (e) { if (e.status === 401) return drawLogin(''); pane.innerHTML = '<p class="flag">' + esc(e.message) + '</p>'; }
   }
@@ -295,11 +309,11 @@
       }
       if (f.id === 'fulfillForm') { await A('order.update', { id: f.dataset.id, fulfillment: v.fulfillment, tracking: v.tracking, admin_note: v.admin_note, resolveReview: Boolean(v.resolveReview) }); say('Pedido actualizado.'); return show('order', f.dataset.id); }
       if (f.id === 'shipAdmin') {
-        const zones = [...f.querySelectorAll('tr[data-region]')].map(r => ({ region: r.dataset.region, enabled: r.querySelector('[name=enabled]').checked, fee: Number(r.querySelector('[name=fee]').value || 0), eta: r.querySelector('[name=eta]').value }));
+        const zones = [...f.querySelectorAll('tr[data-region]')].map(r => ({ region: r.dataset.region, enabled: r.querySelector('[name=enabled]').checked, fee: Number(r.querySelector('[name=fee]').value || 0), fee_multi: Number(r.querySelector('[name=fee_multi]').value || 0), carrier: r.querySelector('[name=carrier]').value, eta: r.querySelector('[name=eta]').value }));
         await A('shipping.update', { zones }); say('Despacho guardado.'); loadCatalog(); return;
       }
       if (f.id === 'couponAdmin') { await A('coupon.save', { ...v, value: Number(v.value), min_subtotal: Number(v.min_subtotal || 0), max_uses: v.max_uses ? Number(v.max_uses) : null, active: Boolean(v.active), expires_at: v.expires_at || null }); say('Cupón guardado.'); return show('coupons'); }
-      if (f.id === 'storeAdmin') { await A('store.save', { ...v, photo_rights: Boolean(v.photo_rights), brand_rights: Boolean(v.brand_rights) }); say('Datos de la tienda guardados.'); loadCatalog(); return; }
+      if (f.id === 'storeAdmin') { await A('store.save', { ...v, photo_rights: Boolean(v.photo_rights), brand_rights: Boolean(v.brand_rights), policies_reviewed: Boolean(v.policies_reviewed) }); say('Datos de la tienda guardados.'); loadCatalog(); return; }
     } catch (err) { if (f.id === 'adminLogin') { pane.querySelector('p.flag')?.remove(); f.insertAdjacentHTML('beforebegin', '<p class="flag">' + esc(err.message) + '</p>'); } else say(err.message, true); }
   });
 

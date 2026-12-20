@@ -25,11 +25,11 @@ export function computeTotals({ lines, coupon, zone, now }) {
   let shipping = null, shippingNote;
   if (!zone) shippingNote = 'Elige la región de despacho para calcular el envío.';
   else if (!zone.enabled) shippingNote = 'Todavía no despachamos a esa región. Escríbenos por WhatsApp.';
-  else shipping = free ? 0 : zone.fee;
+  else { const units = lines.reduce((a, l) => a + l.qty, 0); shipping = free ? 0 : units > 1 && zone.fee_multi ? zone.fee_multi : zone.fee; }
   return {
     subtotal, discount: c.discount, couponError: c.error, productsTotal, freeShipping: free,
     missingForFree: free ? 0 : FREE_SHIPPING_OVER + 1 - productsTotal,
-    shipping, shippingNote, eta: zone?.enabled ? zone.eta : '',
+    shipping, shippingNote, eta: zone?.enabled ? zone.eta : '', carrier: zone?.enabled ? zone.carrier || '' : '',
     total: shipping == null ? null : productsTotal + shipping,
   };
 }

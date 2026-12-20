@@ -34,6 +34,7 @@ export async function launchChecklist(d) {
     ['Datos de la tienda', Boolean(s.legal_name && s.rut && s.email), s.legal_name ? s.legal_name + ' · ' + s.rut : 'Falta razón social, RUT y correo'],
     ['Políticas de despacho, cambios y privacidad', Boolean(s.despacho && s.cambios && s.privacidad), 'Se muestran al pie de la tienda'],
     ['Derechos de fotos y marcas confirmados', Boolean(s.photo_rights && s.brand_rights), 'Confirmación del dueño'],
+    ['Políticas revisadas por el dueño', Boolean(s.policies_reviewed), s.policies_reviewed ? 'Revisadas' : 'Son un borrador: revísalas y marca la casilla en Tienda y políticas'],
   ].map(([label, ok, detail]) => ({ label, ok, detail }));
 }
 
@@ -78,7 +79,7 @@ export async function run(d, action, input, q) {
     }
     case 'outbox.retry': { await flushOutbox(d); return { ok: true, configured: mailConfigured() }; }
     case 'products': {
-      const rows = await d.query(`select m.id,m.title,m.image,m.version,m.price,m.active,t.club,t.grp,
+      const rows = await d.query(`select m.id,m.title,m.image,m.assets,m.version,m.price,m.active,t.club,t.grp,
         json_agg(json_build_object('size',v.size,'stock',v.stock) order by array_position(array['S','M','L','XL','XXL'],v.size)) as sizes
         from models m join teams t on t.id=m.team_id join variants v on v.model_id=m.id group by m.id,t.club,t.grp,t.sort order by t.sort,m.sort`);
       const reserved = await d.query(`select i.model_id,i.size,sum(i.qty)::int as qty from order_items i join orders o on o.id=i.order_id
@@ -105,9 +106,9 @@ export async function run(d, action, input, q) {
       await d.tx(async t => {
         for (const z of input.zones) {
           if (!REGIONS.includes(z.region)) throw httpError(400, 'Región inválida.');
-          await t.query(`insert into shipping_zones(region,fee,enabled,eta) values($1,$2,$3,$4)
-            on conflict (region) do update set fee=excluded.fee, enabled=excluded.enabled, eta=excluded.eta`,
-          [z.region, int(z.fee, { max: 200000 }), Boolean(z.enabled), text(z.eta, 60)]);
+          await t.query(`insert into shipping_zones(region,fee,fee_multi,carrier,enabled,eta) values($1,$2,$3,$4,$5,$6)
+            on conflict (region) do update set fee=excluded.fee, fee_multi=excluded.fee_multi, carrier=excluded.carrier, enabled=excluded.enabled, eta=excluded.eta`,
+          [z.region, int(z.fee, { max: 200000 }), int(z.fee_multi ?? z.fee, { max: 200000 }), text(z.carrier, 40), Boolean(z.enabled), text(z.eta, 60)]);
         }
       });
       return { ok: true };
@@ -127,7 +128,7 @@ export async function run(d, action, input, q) {
     case 'store.save': {
       const s = { legal_name: text(input.legal_name, 120), rut: text(input.rut, 14), email: text(input.email, 120), address: text(input.address, 160),
         despacho: text(input.despacho, 4000), cambios: text(input.cambios, 4000), privacidad: text(input.privacidad, 6000),
-        photo_rights: Boolean(input.photo_rights), brand_rights: Boolean(input.brand_rights) };
+        photo_rights: Boolean(input.photo_rights), brand_rights: Boolean(input.brand_rights), policies_reviewed: Boolean(input.policies_reviewed) };
       await d.query("insert into settings(key,value) values('store',$1::text::jsonb) on conflict(key) do update set value=excluded.value", [JSON.stringify(s)]);
       return { ok: true };
     }

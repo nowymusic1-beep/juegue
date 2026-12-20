@@ -33,7 +33,7 @@ def admin_setup_ui(pg):
     pg.screenshot(path=f'{SHOTS}/escritorio-02-panel-stock.png')
     pg.click('#adminNav [data-tab=shipping]')
     r = pg.locator('tr[data-region="Metropolitana"]')
-    r.locator('[name=enabled]').check(); r.locator('[name=fee]').fill('3990'); r.locator('[name=eta]').fill('1 a 3 días hábiles')
+    r.locator('[name=enabled]').check(); r.locator('[name=fee]').fill('3990'); r.locator('[name=fee_multi]').fill('3990'); r.locator('[name=eta]').fill('1 a 3 días hábiles')
     pg.click('#shipAdmin > button'); expect(pg.locator('#adminFeedback')).to_contain_text('Despacho guardado')
     pg.click('#adminNav [data-tab=coupons]')
     pg.fill('#couponAdmin [name=code]', 'MENOS10MIL'); pg.select_option('#couponAdmin [name=kind]', 'amount'); pg.fill('#couponAdmin [name=value]', '10000')
@@ -59,7 +59,7 @@ def checkout(pg, prefix, result, shot=False):
     pg.click('#goShip')
     f = '#shipForm '
     pg.fill(f + '[name=name]', 'Cliente Prueba'); pg.fill(f + '[name=email]', 'prueba@example.com'); pg.fill(f + '[name=phone]', '912345678')
-    pg.select_option(f + '[name=region]', 'Metropolitana'); pg.fill(f + '[name=comuna]', 'Ñuñoa'); pg.fill(f + '[name=address]', 'Av. Siempre Viva 742')
+    pg.select_option(f + '[name=region]', 'Metropolitana'); pg.select_option(f + '[name=comuna]', 'Ñuñoa'); pg.fill(f + '[name=address]', 'Av. Siempre Viva 742')
     if shot: pg.screenshot(path=f'{SHOTS}/{prefix}-05-datos-despacho.png')
     pg.click(f + 'button[type=submit]')
     pg.wait_for_selector('#stepPay:not([hidden])')
