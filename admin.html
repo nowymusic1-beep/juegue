@@ -1,0 +1,101 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Administración · ¡Juege!</title>
+<style>
+:root{--bg:#020b22;--panel:#071731;--line:#1b4773;--neon:#3fbbff;--yellow:#ffe26f;--pink:#ff5b89;--ink:#eaf5ff;--muted:#9bb6d4;font-family:system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);min-height:100dvh;font-size:14px}
+header{background:#041a3d;border-bottom:1px solid var(--line);padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+header b{color:var(--neon);font-style:italic}
+main{padding:14px;max-width:1000px;margin:0 auto}
+nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+nav button{background:#0a2550;color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+nav button[aria-pressed=true]{background:var(--neon);color:#021026;font-weight:800}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+h2{margin:0 0 8px;font-size:1rem;color:var(--yellow);text-transform:uppercase;letter-spacing:.06em}
+table{width:100%;border-collapse:collapse;font-size:.85rem}th,td{text-align:left;padding:7px;border-bottom:1px solid #15365e;vertical-align:top}
+input,select,textarea{font:inherit;color:var(--ink);background:#031029;border:1px solid #2a5d91;border-radius:8px;padding:8px;min-height:40px}
+textarea{width:100%;min-height:120px;font-family:ui-monospace,monospace}
+button.act{background:#144b81;color:#fff;border:1px solid #69caff;border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px;font-weight:700}
+button.warn{background:#4a1630;border-color:var(--pink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:8px 0}
+.row label{display:grid;gap:3px;color:var(--muted);font-size:.78rem;font-weight:700}
+.msg{color:var(--yellow);font-weight:700;min-height:1.2em;margin-top:6px}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;background:#0a2550;font-size:.75rem;font-weight:800}
+.paid{background:#124d2c}.pending{background:#4a3d10}.rej{background:#4a1630}
+.scroll{overflow:auto}
+</style></head>
+<body>
+<header><div><b>¡Juege!</b> · Administración</div><div class="row"><input id="token" type="password" placeholder="Token de administración" autocomplete="off" style="min-width:240px"><button class="act" id="login">Entrar</button></div></header>
+<main>
+<p class="msg" id="global"></p>
+<nav id="tabs" hidden>
+  <button data-tab="orders" aria-pressed="true">Pedidos</button>
+  <button data-tab="inventory" aria-pressed="false">Inventario</button>
+  <button data-tab="settings" aria-pressed="false">Precios y envío</button>
+  <button data-tab="coupons" aria-pressed="false">Cupones</button>
+</nav>
+<section id="pane"></section>
+</main>
+<script>
+const CLP=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let token=sessionStorage.getItem('juegue-admin')||'';
+let tab='orders';
+function say(t){$('global').textContent=t;}
+async function api(method,qs,body){
+  const r=await fetch('/api/admin'+(qs||''),{method,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body?JSON.stringify(body):undefined});
+  const data=await r.json().catch(()=>({}));
+  if(r.status===401){token='';sessionStorage.removeItem('juegue-admin');$('tabs').hidden=true;$('pane').innerHTML='';say('Token incorrecto.');throw new Error('401');}
+  if(!r.ok)throw Object.assign(new Error(data.message||data.error||'Error'),{data});
+  return data;
+}
+const STATUS={pending_payment:['Pago pendiente','pending'],paid:['Pagado','paid'],shipped:['Despachado','paid'],rejected:['Rechazado','rej'],cancelled:['Cancelado','rej']};
+
+async function drawOrders(){
+  const d=await api('GET','?resource=orders');
+  const rows=d.orders.map(o=>{const [l,c]=STATUS[o.status]||[o.status,''];return '<tr><td><b>'+esc(o.id)+'</b><br><small>'+esc(new Date(o.createdAt).toLocaleString('es-CL',{timeZone:'America/Santiago'}))+'</small></td><td>'+esc(o.customer.name)+'<br><small>'+esc(o.customer.email)+' · '+esc(o.customer.phone)+'</small></td><td>'+o.lines.map(l=>esc(l.model)+' · '+esc(l.size)+' · '+(l.finish==='thermal'?'G5':'Normal')+' × '+l.qty).join('<br>')+'</td><td><b>'+CLP.format(o.total)+'</b><br><small>envío '+(o.shipping===0?'gratis':CLP.format(o.shipping))+'</small></td><td><span class="tag '+c+'">'+l+'</span></td><td>'+esc(o.address?.street)+', '+esc(o.address?.comuna)+', '+esc(o.address?.region)+'<br><small>'+esc(o.address?.notes)+'</small></td><td>'+(o.status==='paid'?'<div class="row"><input data-track="'+esc(o.id)+'" placeholder="N° seguimiento" minlength="4"><button class="act" data-ship="'+esc(o.id)+'">Marcar despachado</button></div>':(o.tracking?'Seguimiento: '+esc(o.tracking):''))+'</td></tr>';}).join('');
+  $('pane').innerHTML='<div class="panel scroll"><h2>Pedidos ('+d.orders.length+')</h2><table><thead><tr><th>Pedido</th><th>Cliente</th><th>Productos</th><th>Total</th><th>Estado</th><th>Entrega</th><th>Despacho</th></tr></thead><tbody>'+(rows||'<tr><td colspan="7">Aún no hay pedidos.</td></tr>')+'</tbody></table></div>';
+}
+async function drawInventory(){
+  const d=await api('GET','?resource=inventory');
+  const rows=d.inventory.sort((a,b)=>(a.model+a.finish+a.size).localeCompare(b.model+b.finish+b.size)).map(r=>'<tr><td>'+esc(r.model)+'</td><td>'+esc(r.finish)+'</td><td>'+esc(r.size)+'</td><td>'+r.stock+'</td></tr>').join('');
+  $('pane').innerHTML=
+   '<div class="panel"><h2>Carga de stock (CSV)</h2><p>Una línea por variante: <code>modelo,terminacion,talla,stock</code>. Terminación: <code>regular</code> o <code>thermal</code>. Talla: S, M, L, XL o XXL. Stock real del depósito; no se inventa nada. La carga reemplaza el stock de cada línea.</p><textarea id="csv" placeholder="modelo,terminacion,talla,stock&#10;colo-colo-22,regular,M,5"></textarea><div class="row"><button class="act" id="bulk">Cargar stock</button></div></div>'+
+   '<div class="panel scroll"><h2>Stock actual ('+d.inventory.length+' variantes)</h2><table><thead><tr><th>Modelo</th><th>Terminación</th><th>Talla</th><th>Stock</th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">Sin stock cargado. Las tallas aparecen como agotadas.</td></tr>')+'</tbody></table></div>';
+}
+async function drawSettings(){
+  const s=await api('GET','?resource=settings');
+  $('pane').innerHTML='<div class="panel"><h2>Precios (CLP)</h2><div class="row"><label>Normal<input id="rRegular" type="number" min="1" value="'+s.rates.regular+'"></label><label>G5<input id="rThermal" type="number" min="1" value="'+s.rates.thermal+'"></label><button class="act" id="saveRates">Guardar precios</button></div>'+
+   '<h2>Envío</h2><p>Envío gratis si el neto (productos después de descuentos) supera '+CLP.format(s.freeShippingAbove)+'. Si no hay tarifa, el checkout no cierra pedidos que paguen envío.</p><div class="row"><label>Tarifa de envío (CLP)<input id="fee" type="number" min="0" value="'+(s.shippingFee??'')+'" placeholder="sin tarifa"></label><button class="act" id="saveFee">Guardar envío</button></div><p class="msg" id="feeState">'+(s.shippingFee===null?'Sin tarifa aprobada: los pedidos que pagan envío no se pueden cerrar.':'')+'</p></div>';
+}
+async function drawCoupons(){
+  const d=await api('GET','?resource=coupons');
+  const rows=d.coupons.map(c=>'<tr><td>'+esc(c.code)+'</td><td>'+c.percent+'%</td><td>'+(c.active?'Activo':'Inactivo')+'</td><td><button class="act warn" data-del="'+esc(c.code)+'">Eliminar</button></td></tr>').join('');
+  $('pane').innerHTML='<div class="panel"><h2>Nuevo cupón</h2><div class="row"><label>Código<input id="cCode" maxlength="18" placeholder="JUEGO10"></label><label>Descuento %<input id="cPct" type="number" min="1" max="100"></label><button class="act" id="saveCoupon">Guardar cupón</button></div></div><div class="panel scroll"><h2>Cupones</h2><table><thead><tr><th>Código</th><th>Descuento</th><th>Estado</th><th></th></tr></thead><tbody>'+(rows||'<tr><td colspan="4">Sin cupones.</td></tr>')+'</tbody></table></div>';
+}
+const DRAW={orders:drawOrders,inventory:drawInventory,settings:drawSettings,coupons:drawCoupons};
+async function show(){
+  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tab===tab)));
+  try{await DRAW[tab]();say('');}catch(e){if(e.message!=='401')say(e.message);}
+}
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-tab]');if(!b)return;tab=b.dataset.tab;show();});
+$('login').addEventListener('click',async()=>{
+  token=$('token').value.trim();
+  if(!token)return say('Ingresa el token.');
+  sessionStorage.setItem('juegue-admin',token);
+  $('tabs').hidden=false;
+  show();
+});
+$('pane').addEventListener('click',async e=>{
+  const t=e.target;
+  try{
+    if(t.id==='bulk'){const d=await api('POST','',{action:'bulkStock',csv:$('csv').value});say('Stock cargado: '+d.updated+' variantes.');drawInventory();}
+    if(t.id==='saveRates'){await api('POST','',{action:'settings',rates:{regular:$('rRegular').value,thermal:$('rThermal').value}});say('Precios guardados.');}
+    if(t.id==='saveFee'){const v=$('fee').value;await api('POST','',{action:'settings',shippingFee:v===''?null:v});say('Envío guardado.');drawSettings();}
+    if(t.id==='saveCoupon'){await api('POST','',{action:'coupon',code:$('cCode').value,percent:$('cPct').value,active:true});say('Cupón guardado.');drawCoupons();}
+    if(t.dataset.del){await api('POST','',{action:'deleteCoupon',code:t.dataset.del});drawCoupons();}
+    if(t.dataset.ship){const v=document.querySelector('[data-track="'+t.dataset.ship+'"]').value.trim();await api('POST','',{action:'tracking',orderId:t.dataset.ship,tracking:v});say('Pedido marcado como despachado.');drawOrders();}
+  }catch(err){if(err.message!=='401')say(err.message);}
+});
+if(token){$('tabs').hidden=false;show();}
+</script>
+</body></html>

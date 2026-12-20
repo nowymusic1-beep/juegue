@@ -1,0 +1,173 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Pago · ¡Juege!</title>
+<style>
+:root{--bg:#020b22;--panel:#071731;--line:#1b4773;--neon:#3fbbff;--neon2:#229aff;--yellow:#ffe26f;--pink:#ff5b89;--ink:#eaf5ff;--muted:#9bb6d4;font-family:system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#0c2a52 0,var(--bg) 55%);min-height:100dvh}
+main{max-width:720px;margin:0 auto;padding:18px 14px 40px}
+a.back{color:var(--neon);font-weight:700;text-decoration:none;font-size:.9rem}
+h1{font-size:clamp(26px,6vw,34px);font-style:italic;margin:10px 0 4px;letter-spacing:-.03em}h1 span{color:var(--pink)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px;box-shadow:0 0 18px #198ffe22}
+.card h2{font-size:1rem;margin:0 0 10px;color:var(--yellow);text-transform:uppercase;letter-spacing:.08em}
+.line{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed #1f4a78;font-size:.92rem}
+.line:last-child{border-bottom:0}.line small{color:var(--muted);display:block}
+.row{display:flex;justify-content:space-between;padding:4px 0;font-size:.95rem}
+.total{font-size:1.5rem;font-weight:900;color:var(--neon);border-top:1px solid var(--line);margin-top:8px;padding-top:10px}
+.notice{margin:10px 0 0;padding:10px;border-radius:10px;background:#3a0f22;border:1px solid var(--pink);font-size:.9rem;display:none}
+.notice.show{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:grid;gap:4px;font-size:.82rem;color:var(--muted);font-weight:700}
+label.full{grid-column:1/-1}
+input,textarea{font:inherit;color:var(--ink);background:#031029;border:1px solid #2a5d91;border-radius:9px;padding:11px;min-height:44px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--neon)}
+.err{color:#ff9bb8;font-size:.8rem;min-height:1em}
+button.pay{width:100%;margin-top:14px;min-height:50px;border:1px solid #69caff;border-radius:11px;background:#144b81;color:#fff;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 0 14px #198ffe55}
+button.pay:disabled{opacity:.45;cursor:not-allowed}
+.hint{color:var(--muted);font-size:.8rem;margin-top:8px}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<a class="back" href="index.html">← Volver a la tienda</a>
+<h1>Tu pedido en <span>¡Juege!</span></h1>
+<p class="hint">Los precios, el envío y el stock se calculan en el servidor. Revisa el total antes de pagar.</p>
+
+<section class="card" id="emptyBox" hidden>
+  <h2>Tu carrito está vacío</h2>
+  <a class="back" href="index.html">Elegir camisetas</a>
+</section>
+
+<section class="card" id="summary">
+  <h2>Resumen</h2>
+  <div id="lines"></div>
+  <div class="row"><span>Subtotal</span><span id="sub">—</span></div>
+  <div class="row" id="discRow" hidden><span id="discLabel">Descuento</span><span id="disc">—</span></div>
+  <div class="row"><span>Envío</span><span id="ship">—</span></div>
+  <div class="row total"><span>Total</span><span id="total">—</span></div>
+  <p class="notice" id="stockNotice" role="alert"></p>
+  <p class="notice" id="shipNotice" role="alert"></p>
+</section>
+
+<form class="card" id="form" novalidate>
+  <h2>Datos de entrega</h2>
+  <div class="grid">
+    <label>Nombre completo<input name="name" autocomplete="name" required><span class="err" data-err="name"></span></label>
+    <label>Correo<input name="email" type="email" autocomplete="email" required><span class="err" data-err="email"></span></label>
+    <label>Teléfono<input name="phone" type="tel" autocomplete="tel" placeholder="9 1234 5678" required><span class="err" data-err="phone"></span></label>
+    <label>Región<input name="region" autocomplete="address-level1" required><span class="err" data-err="region"></span></label>
+    <label>Comuna<input name="comuna" autocomplete="address-level2" required><span class="err" data-err="comuna"></span></label>
+    <label class="full">Calle y número<input name="street" autocomplete="street-address" required><span class="err" data-err="street"></span></label>
+    <label class="full">Indicaciones (opcional)<textarea name="notes" rows="2" maxlength="200"></textarea></label>
+  </div>
+  <p class="notice" id="formNotice" role="alert"></p>
+  <button class="pay" id="payBtn" type="submit" disabled>Pagar</button>
+  <p class="hint" id="payHint">Pagar te lleva al proveedor de pago. Sin proveedor activo no se realiza ningún cobro.</p>
+</form>
+</main>
+<script>
+const CLP=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
+const $=id=>document.getElementById(id);
+const SIZE_NAME={};
+let cart=[],labels={},quote=null,submitting=false;
+
+function readCart(){
+  try{cart=JSON.parse(localStorage.getItem('juegue-cart-v2'))||[];}catch{cart=[];}
+  try{labels=JSON.parse(localStorage.getItem('juegue-cart-labels'))||{};}catch{labels={};}
+  if(!Array.isArray(cart))cart=[];
+}
+const cartItems=()=>cart.map(x=>({model:x.model||x.id,finish:x.finish,size:x.size,qty:x.qty}));
+const coupon=()=>{try{return localStorage.getItem('juegue-coupon-v2')||'';}catch{return '';}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// Clave estable por intento y contenido del carrito: un reintento no crea un segundo pedido.
+function attemptId(){
+  let id=sessionStorage.getItem('juegue-attempt');
+  if(!id){id=(crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random().toString(36).slice(2)).replace(/[^A-Za-z0-9-]/g,'');sessionStorage.setItem('juegue-attempt',id);}
+  return id;
+}
+function fnv(str){let h=2166136261;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16).padStart(8,'0');}
+function idemKey(){
+  const body=JSON.stringify({items:cartItems(),coupon:coupon()});
+  return attemptId().slice(0,40)+'-'+fnv(body)+fnv(body.split('').reverse().join(''));
+}
+
+function renderLines(){
+  $('lines').innerHTML=cart.map(x=>{
+    const key=x.model||x.id, l=labels[key]||{name:'Camiseta',club:''};
+    const ok=quote?.stock?.find(s=>s.model===key&&s.finish===x.finish&&s.size===x.size);
+    const warn=ok&&!ok.ok?' <strong style="color:#ff9bb8">· agotada</strong>':'';
+    const qline=quote?.lines?.find(q=>q.model===key&&q.finish===x.finish&&q.size===x.size);
+    return '<div class="line"><div>'+esc(l.name)+warn+'<small>'+esc(l.club)+' · Talla '+esc(x.size)+' · '+(x.finish==='thermal'?'G5':'Normal')+' · '+x.qty+' u.</small></div><strong>'+(qline?CLP.format(qline.lineTotal):'—')+'</strong></div>';
+  }).join('');
+}
+
+function renderTotals(){
+  renderLines();
+  const q=quote;
+  $('sub').textContent=q?CLP.format(q.subtotal):'—';
+  $('discRow').hidden=!(q&&q.discount>0);
+  if(q&&q.discount>0){$('discLabel').textContent='Cupón '+q.couponCode;$('disc').textContent='−'+CLP.format(q.discount);}
+  $('ship').textContent=!q?'—':q.freeShipping?'Gratis':q.shipping===null?'Por confirmar':CLP.format(q.shipping);
+  $('total').textContent=q&&q.total!==null?CLP.format(q.total):'—';
+  const stockBad=q&&!q.inStock;
+  const shipBad=q&&q.shipping===null;
+  const cpnBad=q&&q.couponError;
+  $('stockNotice').textContent=stockBad?'Hay tallas agotadas en tu pedido. Vuelve al carrito para ajustarlas.':'';
+  $('stockNotice').classList.toggle('show',!!stockBad);
+  $('shipNotice').textContent=shipBad?'El envío todavía no tiene tarifa aprobada, así que no podemos cerrar el pedido.':'';
+  $('shipNotice').classList.toggle('show',!!shipBad);
+  $('payBtn').disabled=submitting||!cart.length||!q||stockBad||shipBad||!!cpnBad;
+  if(cpnBad){$('formNotice').textContent=q.couponError;$('formNotice').classList.add('show');}
+}
+
+async function loadQuote(){
+  if(!cart.length){$('summary').hidden=true;$('form').hidden=true;$('emptyBox').hidden=false;return;}
+  try{
+    const r=await fetch('/api/quote',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:cartItems(),coupon:coupon()})});
+    const data=await r.json();
+    quote=r.ok?data:null;
+    if(!r.ok){$('formNotice').textContent=data.message||'No pudimos calcular tu pedido.';$('formNotice').classList.add('show');}
+  }catch{
+    quote=null;$('formNotice').textContent='Sin conexión con la tienda. Intenta de nuevo.';$('formNotice').classList.add('show');
+  }
+  renderTotals();
+}
+
+function fieldErrors(errors={}){
+  document.querySelectorAll('[data-err]').forEach(el=>{el.textContent=errors[el.dataset.err]||'';});
+}
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  if(submitting)return;
+  const f=new FormData($('form'));
+  const customer=Object.fromEntries(f.entries());
+  fieldErrors({});
+  $('formNotice').classList.remove('show');
+  submitting=true;renderTotals();
+  try{
+    const r=await fetch('/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idempotencyKey:idemKey(),items:cartItems(),coupon:coupon(),customer})});
+    const data=await r.json().catch(()=>({}));
+    if(r.ok){
+      sessionStorage.setItem('juegue-order',JSON.stringify({id:data.orderId,t:data.token}));
+      localStorage.setItem('juegue-cart-v2','[]');
+      sessionStorage.removeItem('juegue-attempt');
+      if(data.paymentUrl){location.href=data.paymentUrl;return;}
+      location.href='pedido.html?id='+encodeURIComponent(data.orderId)+'&t='+encodeURIComponent(data.token);
+      return;
+    }
+    if(data.errors)fieldErrors(data.errors);
+    if(data.error==='OUT_OF_STOCK'){sessionStorage.removeItem('juegue-attempt');await loadQuote();}
+    if(data.error==='ORDER_NOT_PAYABLE'||data.error==='KEY_REUSED'){sessionStorage.removeItem('juegue-attempt');}
+    if(data.error==='SHIPPING_NOT_CONFIGURED'||data.error==='COUPON_INVALID'){await loadQuote();}
+    $('formNotice').textContent=data.message||'No pudimos procesar el pedido. No se realizó ningún cobro.';
+    $('formNotice').classList.add('show');
+  }catch{
+    $('formNotice').textContent='Sin conexión. Revisa tu internet e intenta de nuevo; no se cobró nada.';
+    $('formNotice').classList.add('show');
+  }finally{
+    submitting=false;renderTotals();
+  }
+});
+
+readCart();
+loadQuote();
+</script>
+</body></html>

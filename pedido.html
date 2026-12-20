@@ -1,0 +1,49 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Tu pedido · ¡Juege!</title>
+<style>
+:root{--bg:#020b22;--panel:#071731;--line:#1b4773;--neon:#3fbbff;--yellow:#ffe26f;--pink:#ff5b89;--ink:#eaf5ff;--muted:#9bb6d4;font-family:system-ui,sans-serif;color:var(--ink)}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at top,#0c2a52 0,var(--bg) 55%);min-height:100dvh}
+main{max-width:640px;margin:0 auto;padding:18px 14px 40px}a{color:var(--neon);font-weight:700}
+h1{font-size:clamp(24px,6vw,32px);font-style:italic;margin:8px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:14px;box-shadow:0 0 18px #198ffe22}
+.status{font-weight:900;font-size:1.1rem;color:var(--yellow)}
+.status.ok{color:#8dffb0}.status.bad{color:var(--pink)}
+.line{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #1f4a78;font-size:.92rem}.line small{color:var(--muted);display:block}
+.row{display:flex;justify-content:space-between;padding:3px 0}.total{font-size:1.3rem;font-weight:900;color:var(--neon);border-top:1px solid var(--line);margin-top:6px;padding-top:8px}
+ol{padding-left:18px;color:var(--muted);font-size:.9rem}li{margin:4px 0}
+.hint{color:var(--muted);font-size:.85rem}
+</style></head>
+<body><main>
+<a href="index.html">← Volver a la tienda</a>
+<h1>Tu pedido</h1>
+<section class="card" id="box"><p class="hint" id="msg">Buscando tu pedido…</p></section>
+</main>
+<script>
+const CLP=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP'});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL={pending_payment:['Pago pendiente','','Tu pedido está reservado. Confirmaremos cuando el pago se acredite.'],paid:['Pago aprobado','ok','¡Gracias por tu compra! Preparamos tu pedido.'],shipped:['Despachado','ok','Tu pedido va en camino.'],rejected:['Pago rechazado','bad','El pago no se pudo completar. No se realizó ningún cobro. Puedes volver a la tienda e intentar otra vez.'],cancelled:['Pedido cancelado','bad','Este pedido fue cancelado y no se cobró nada.']};
+const params=new URLSearchParams(location.search);
+let id=params.get('id'), t=params.get('t');
+if(!id||!t){try{const s=JSON.parse(sessionStorage.getItem('juegue-order')||'null');if(s){id=s.id;t=s.t;}}catch{}}
+let timer=null;
+async function load(){
+  if(!id||!t){document.getElementById('msg').textContent='No encontramos este pedido. Revisa el enlace del correo o vuelve a la tienda.';return;}
+  const r=await fetch('/api/orders?id='+encodeURIComponent(id)+'&t='+encodeURIComponent(t));
+  if(!r.ok){document.getElementById('msg').textContent='No encontramos este pedido.';return;}
+  const o=await r.json();
+  const [label,cls,text]=LABEL[o.status]||['Estado en revisión','',''];
+  document.getElementById('box').innerHTML=
+    '<p class="status '+cls+'">'+label+'</p><p class="hint">'+text+'</p>'+
+    '<p class="hint">Pedido <strong>'+esc(o.id)+'</strong> · '+esc(o.customerName)+'</p>'+
+    o.lines.map(l=>'<div class="line"><div>'+esc(l.model)+'<small>Talla '+esc(l.size)+' · '+(l.finish==='thermal'?'G5':'Normal')+' · '+l.qty+' u.</small></div><strong>'+CLP.format(l.lineTotal)+'</strong></div>').join('')+
+    '<div class="row"><span>Subtotal</span><span>'+CLP.format(o.subtotal)+'</span></div>'+
+    (o.discount?'<div class="row"><span>Descuento</span><span>−'+CLP.format(o.discount)+'</span></div>':'')+
+    '<div class="row"><span>Envío</span><span>'+(o.shipping===0?'Gratis':CLP.format(o.shipping))+'</span></div>'+
+    '<div class="row total"><span>Total</span><span>'+CLP.format(o.total)+'</span></div>'+
+    (o.tracking?'<p class="hint">Seguimiento: <strong>'+esc(o.tracking)+'</strong></p>':'')+
+    '<p class="hint">Dirección: '+esc(o.address?.street)+', '+esc(o.address?.comuna)+', '+esc(o.address?.region)+'</p>';
+  if(o.status==='pending_payment')timer=setTimeout(load,5000);
+  else clearTimeout(timer);
+}
+load();
+</script>
+</body></html>
