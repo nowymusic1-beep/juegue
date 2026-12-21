@@ -7,8 +7,11 @@ import { SEED_ZONES, SEED_STORE } from './seed-store.js';
 let impl = null;
 let ready = null;
 
-function fromPostgres(url) {
-  const sql = postgres(url, { max: 3, idle_timeout: 20, prepare: false, ssl: url.includes('localhost') ? false : 'require' });
+// DB_SCHEMA separa datos (p. ej. 'preview' para la vista previa) dentro de la misma base. Usa la conexión
+// directa, porque el pooler no respeta search_path por sesión.
+function fromPostgres(url, schema) {
+  const sql = postgres(url, { max: 3, idle_timeout: 20, prepare: false, ssl: url.includes('localhost') ? false : 'require',
+    ...(schema ? { connection: { search_path: schema } } : {}) });
   const wrap = s => ({ query: (text, params = []) => s.unsafe(text, params) });
   return {
     ...wrap(sql),
@@ -31,7 +34,10 @@ export function setDb(d) { impl = d; ready = null; }
 export async function db() {
   if (!impl) {
     if (!process.env.DATABASE_URL) throw Object.assign(new Error('Falta DATABASE_URL'), { status: 503, public: 'La tienda no tiene base de datos configurada.' });
-    impl = fromPostgres(process.env.DATABASE_URL);
+    const schema = process.env.DB_SCHEMA;
+    if (schema && !/^[a-z_][a-z0-9_]{0,30}$/.test(schema)) throw new Error('DB_SCHEMA inválido');
+    impl = fromPostgres(schema ? process.env.DATABASE_URL_UNPOOLED || process.env.DATABASE_URL : process.env.DATABASE_URL, schema);
+    if (schema) await impl.exec(`create schema if not exists ${schema}`);
   }
   if (!ready) ready = migrate(impl).catch(e => { ready = null; throw e; });
   await ready;
