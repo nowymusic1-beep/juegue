@@ -2,6 +2,7 @@
 import postgres from 'postgres';
 import { SCHEMA } from './schema.js';
 import seed from './seed-catalog.js';
+import kids from './seed-kids.js';
 import { SEED_ZONES, SEED_STORE } from './seed-store.js';
 
 let impl = null;
@@ -47,7 +48,7 @@ export async function db() {
 async function migrate(d) {
   await d.exec(SCHEMA);
   const [{ n }] = await d.query('select count(*)::int as n from models');
-  if (n > 0) return;
+  if (n > 0) return seedKids(d);
   // Siembra única: catálogo de Pasión Fútbol a $19.990 con 1 unidad por talla disponible (aprobado por el dueño),
   // tarifas de despacho por zona y datos de la tienda. Después todo se administra en el panel.
   await d.tx(async t => {
@@ -61,5 +62,18 @@ async function migrate(d) {
     }
     for (const z of SEED_ZONES) await t.query('insert into shipping_zones(region,fee,fee_multi,carrier,enabled,eta) values($1,$2,$3,$4,true,$5) on conflict do nothing', [z.region, z.fee, z.fee_multi, z.carrier, z.eta]);
     await t.query("insert into settings(key,value) values('store',$1::text::jsonb) on conflict do nothing", [JSON.stringify(SEED_STORE)]);
+  });
+  await seedKids(d);
+}
+
+// Agrega los modelos de niño que falten, sin tocar los que ya existen (ni su precio o stock).
+async function seedKids(d) {
+  await d.tx(async t => {
+    let i = 1000;
+    for (const m of kids) {
+      await t.query('insert into models(id,team_id,title,image,price,active,sort,assets,source) values($1,$2,$3,$4,$5,true,$6,$7::text::jsonb,$8) on conflict do nothing',
+        [m.id, m.team, m.title, m.image, m.price, i++, JSON.stringify(m.assets), m.source]);
+      for (const s of ['8', '10', '12', '14', '16']) await t.query('insert into variants(model_id,size,stock) values($1,$2,$3) on conflict do nothing', [m.id, s, m.stock[s] ?? 0]);
+    }
   });
 }

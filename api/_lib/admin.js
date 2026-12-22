@@ -80,7 +80,7 @@ export async function run(d, action, input, q) {
     case 'outbox.retry': { await flushOutbox(d); return { ok: true, configured: mailConfigured() }; }
     case 'products': {
       const rows = await d.query(`select m.id,m.title,m.image,m.assets,m.version,m.price,m.active,t.club,t.grp,
-        json_agg(json_build_object('size',v.size,'stock',v.stock) order by array_position(array['S','M','L','XL','XXL'],v.size)) as sizes
+        json_agg(json_build_object('size',v.size,'stock',v.stock) order by array_position(array['S','M','L','XL','XXL','8','10','12','14','16'],v.size)) as sizes
         from models m join teams t on t.id=m.team_id join variants v on v.model_id=m.id group by m.id,t.club,t.grp,t.sort order by t.sort,m.sort`);
       const reserved = await d.query(`select i.model_id,i.size,sum(i.qty)::int as qty from order_items i join orders o on o.id=i.order_id
         where o.status='pending_payment' and o.stock_held group by 1,2`);
