@@ -72,8 +72,12 @@ async function seedKids(d) {
     let i = 1000;
     for (const m of kids) {
       await t.query('insert into models(id,team_id,title,image,price,active,sort,assets,source) values($1,$2,$3,$4,$5,true,$6,$7::text::jsonb,$8) on conflict do nothing',
-        [m.id, m.team, m.title, m.image, m.price, i++, JSON.stringify(m.assets), m.source]);
+        [m.id, m.team, m.title, m.image, m.price, i++, m.assets ? JSON.stringify(m.assets) : null, m.source]);
       for (const s of ['8', '10', '12', '14', '16']) await t.query('insert into variants(model_id,size,stock) values($1,$2,$3) on conflict do nothing', [m.id, s, m.stock[s] ?? 0]);
     }
+    // Una sola vez: repone los modelos de Colo-Colo, la U y Real Madrid que ya existían sin stock.
+    const first = await t.query("insert into settings(key,value) values('ninos_colo_u_madrid','true'::jsonb) on conflict do nothing returning key");
+    if (first.length) for (const m of kids.filter(k => ['colo-colo', 'u-de-chile', 'real-madrid'].includes(k.team)))
+      await t.query('update variants set stock=1 where model_id=$1 and stock=0', [m.id]);
   });
 }

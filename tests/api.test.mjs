@@ -47,7 +47,7 @@ test('el panel exige clave', async () => {
 test('catálogo sembrado: camisetas de Pasión Fútbol a $19.990, solo tallas disponibles', async () => {
   const cat = (await api('/api/catalog')).data;
   assert.equal(cat.models.filter(m => !m.id.startsWith('nino-')).length, 57);
-  assert.equal(cat.models.filter(m => m.id.startsWith('nino-')).length, 5, 'niños con stock');
+  assert.equal(cat.models.filter(m => m.id.startsWith('nino-')).length, 23, 'niños con stock');
   assert.deepEqual(cat.models.find(m => m.id === 'nino-247806').sizes, { 8: 1, 10: 1, 12: 1, 14: 1, 16: 1 });
   assert.ok(cat.models.every(m => m.price === 19990));
   const negra = cat.models.find(m => m.id === 'colo-colo-62');
