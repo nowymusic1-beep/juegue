@@ -39,6 +39,11 @@
   function applyShop() {
     if (!shop) return;
     const test = shop.payments?.test;
+    const pay=shop.payments;
+    qs('detailTrust').hidden=!pay;
+    qs('detailSecureText').textContent=test?'Pago de prueba · sin cobros':'Pago seguro';
+    qs('detailPaymentMethods').hidden=Boolean(test)||pay?.provider!=='mercadopago';
+    qs('detailPaymentProvider').textContent=pay?.label??'';
     qs('topBar').textContent = test ? '¡Juege! · VISTA PREVIA · PAGOS DE PRUEBA, NO SE COBRA' : '¡Juege! · Camisetas de fútbol';
     const opts = '<option value="">Elige tu región</option>' + shop.zones.map(z => '<option value="' + esc(z.region) + '"' + (z.enabled ? '' : ' disabled') + '>' + esc(z.region) + (z.enabled ? '' : ' · sin despacho aún') + '</option>').join('');
     for (const id of ['shipRegion', 'formRegion']) { qs(id).innerHTML = opts; qs(id).value = region; }
@@ -120,11 +125,17 @@
   }
   qs('cart').addEventListener('close', () => showStep(1));
   qs('cart').addEventListener('click', e => { const b = e.target.closest('[data-back-step]'); if (b) { showStep(Number(b.dataset.backStep)); if (step === 1) requestQuote(); } });
-  qs('goShip').addEventListener('click', () => {
+  function openShipping() {
     const f = qs('shipForm'), saved = ls.get(LS.customer, {});
     for (const k of ['name', 'email', 'phone', 'address']) if (!f.elements[k].value && saved[k]) f.elements[k].value = saved[k];
     f.elements.region.value = region; if (!f.elements.comuna.value) fillComunas(saved.comuna); qs('shipFormMsg').textContent = ''; showStep(2);
     (f.querySelector('input:invalid, select:invalid') || f.elements.name).focus({ preventScroll: true });
+  }
+  qs('goShip').addEventListener('click', openShipping);
+  qs('cart').addEventListener('juege:buy-now', async () => {
+    if(!shop?.payments)return; // Sin pasarela: conserva el pedido por WhatsApp y la revisión del carrito.
+    clearTimeout(quoteTimer);await requestQuote();
+    if(qs('cart').open && quoteData && !quoteData.error && !quoteData.problems?.length)openShipping();
   });
 
   function customerData() { const c = Object.fromEntries(new FormData(qs('shipForm'))); c.phone = String(c.phone || '').replace(/[^\d+]/g, ''); if (/^9\d{8}$/.test(c.phone)) c.phone = '+56' + c.phone; return c; }

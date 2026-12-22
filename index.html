@@ -496,7 +496,7 @@ html.shop-is-open{overflow:hidden} #productDetail [hidden]{display:none!importan
 <section class="cartShip" aria-labelledby="shipTitle"><div class="shipHead"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 8h17v15H2z M19 13h6l5 5v5H19 M9 26a3 3 0 1 0-6 0 3 3 0 0 0 6 0z M27 26a3 3 0 1 0-6 0 3 3 0 0 0 6 0z"/></svg><span id="shipTitle">Envío gratis sobre $49.990</span></div><progress id="shipMeter" value="0" max="49991" aria-label="Progreso hacia el envío gratis"></progress><p id="shippingRule" role="status"></p><p class="shipWhy">Se calcula después de aplicar descuentos.</p><div class="carriers" aria-label="Despachamos con Blue Express, Starken y Correos de Chile"><img src="/envios/blue-express.svg" alt="Blue Express" loading="lazy"><img src="/envios/starken.png" alt="Starken" loading="lazy"><img src="/envios/correos-chile.svg" alt="Correos de Chile" loading="lazy"></div><label class="shipRegion" for="shipRegion">Región de despacho<select id="shipRegion"><option value="">Elige tu región</option></select></label></section>
 <div class="cartBill" id="cartBill" aria-live="polite"></div>
 <p class="dialogNote" id="cartNote" role="status"></p><button class="checkout" type="button" id="goShip">Continuar con el envío</button><form method="dialog"><button class="keepShopping" type="submit">Seguir comprando</button></form></div><section id="stepShip" class="checkoutStep" hidden aria-labelledby="shipFormTitle"><h3 id="shipFormTitle">Datos de despacho</h3><form id="shipForm" novalidate><label>Nombre y apellido<input name="name" autocomplete="name" required minlength="3" maxlength="80"></label><label>Correo<input name="email" type="email" autocomplete="email" inputmode="email" required maxlength="120"></label><label>Teléfono<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required placeholder="+56 9 1234 5678" maxlength="20"></label><label>Región<select name="region" id="formRegion" required><option value="">Elige tu región</option></select></label><label>Comuna<select name="comuna" id="formComuna" required><option value="">Elige primero tu región</option></select></label><label>Dirección<input name="address" autocomplete="street-address" required maxlength="160" placeholder="Calle, número, depto."></label><label>Indicaciones (opcional)<input name="notes" maxlength="300"></label><p class="dialogNote" id="shipFormMsg" role="status"></p><button class="checkout" type="submit">Revisar y pagar</button><button class="keepShopping" type="button" data-back-step="1">Volver al carrito</button></form></section><section id="stepPay" class="checkoutStep" hidden aria-labelledby="payTitle"><h3 id="payTitle">Revisa tu pedido</h3><div id="paySummary"></div><p class="dialogNote" id="payMsg" role="status"></p><button class="checkout" type="button" id="payNow">Pagar</button><button class="keepShopping" type="button" data-back-step="2">Cambiar datos de despacho</button></section><p class="cartFooter">Gracias por confiar en ¡Juege! ⚽</p></div></dialog>
-<dialog id="productDetail" aria-labelledby="detailTitle"><div class="shopBanner"><h2 id="detailTitle">Detalle de camiseta</h2><form method="dialog"><button class="shopClose close" aria-label="Cerrar detalle" type="submit" autofocus>×</button></form></div><div class="detailBody"><div class="detailGallery" id="detailGallery"><div class="detailHero" id="detailPhoto"></div><div id="detailViews" class="detailThumbs" role="group" aria-label="Fotos de la camiseta"></div></div><div class="detailInfo"><h3 id="detailModelName"></h3><p id="detailStock"></p><form id="detailForm"><div class="detailField">Talla<div class="tribunaSizes" id="detailSizes" role="group" aria-label="Elige talla"></div><p class="tribunaMsg" id="detailFeedback" role="status"></p></div><div id="detailPrice" class="detailPrice" aria-live="polite"></div><button class="detailSubmit" type="submit">Agregar al carrito</button></form><p class="detailNote">Las tallas agotadas aparecen deshabilitadas.</p></div></div></dialog>
+<dialog id="productDetail" aria-labelledby="detailTitle"><div class="shopBanner"><h2 id="detailTitle">Detalle de camiseta</h2><svg class="detailBrand" viewBox="0 0 218 105" aria-hidden="true"><defs><linearGradient id="detailSteelBrand" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff"/><stop offset=".43" stop-color="#e6f1ff"/><stop offset=".54" stop-color="#6ec5ff"/><stop offset="1" stop-color="#e7f5ff"/></linearGradient><linearGradient id="detailEdgeBrand"><stop stop-color="#214d9a"/><stop offset=".5" stop-color="#92edff"/><stop offset="1" stop-color="#229aff"/></linearGradient></defs><path d="M109 5 171 23 180 50 156 77 109 100 62 77 38 50 47 23Z" fill="#071a40" stroke="url(#detailEdgeBrand)" stroke-width="3"/><path d="M109 12 165 28 172 51 151 73 109 93 67 73 46 51 53 28Z" fill="none" stroke="#3b8fd3"/><path d="m86 26 12 6 11-13 11 13 12-6-5 17H91Z" fill="none" stroke="#ffe270" stroke-width="2.8" stroke-linejoin="round"/><path d="M29 64 11 73 31 74 24 89 53 72M187 64l18 9-20 1 7 15-29-17" fill="#26b5ff" opacity=".82"/><text x="109" y="78" text-anchor="middle" font-family="system-ui,sans-serif" font-size="47" font-style="italic" font-weight="950" letter-spacing="-3" fill="url(#detailSteelBrand)" stroke="#06132a" stroke-width="2.5" paint-order="stroke fill">¡JUEGE!</text></svg><form method="dialog"><button class="shopClose close" aria-label="Cerrar detalle" type="submit" autofocus><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m5 5 14 14M19 5 5 19"/></svg></button></form></div><div class="detailBody"><div class="detailGallery" id="detailGallery"><div class="detailHero" id="detailPhoto"></div><div id="detailViews" class="detailThumbs" role="group" aria-label="Fotos de la camiseta"></div></div><div class="detailInfo"><h3 id="detailModelName"></h3><p id="detailStock"></p><form id="detailForm"><div class="detailField">Talla<div class="tribunaSizes" id="detailSizes" role="group" aria-label="Elige talla"></div><p class="tribunaMsg" id="detailFeedback" role="status"></p></div><div id="detailPrice" class="detailPrice" aria-live="polite"></div><div class="detailPurchaseRow"><label class="detailQuantityLabel" for="detailQuantity">Cantidad<input id="detailQuantity" name="quantity" type="number" inputmode="numeric" min="1" max="10" step="1" value="1" required></label><button class="detailSubmit" id="detailAdd" type="submit" value="cart"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h3l3 13h12l2-8h-8M14 3v8m-4-4h8"/><circle cx="9" cy="21" r="1"/><circle cx="19" cy="21" r="1"/></svg><span>Agregar al carrito</span></button></div><button class="detailBuy" id="detailBuy" type="submit" value="buy"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16l1 15H3L4 7Zm4 0V5a4 4 0 0 1 8 0v2m-3 3-4 5h4l-2 4"/></svg><span>Comprar ahora</span></button></form><div id="detailTrust" class="detailTrust" hidden><div class="detailSecure"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3 6v5c0 5 4 9 9 11 5-2 9-6 9-11V6l-9-4Z"/><rect x="9" y="11" width="6" height="5" rx="1"/><path d="M10 11V9a2 2 0 0 1 4 0v2"/></svg><strong id="detailSecureText">Pago seguro</strong></div><div class="detailPaymentMethods" id="detailPaymentMethods"><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h4"/></svg>Tarjetas de crédito</span><span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M2 9h20M6 15h4"/></svg>Tarjetas de débito</span></div><span id="detailPaymentProvider" class="detailPaymentProvider"></span></div></div></div></dialog>
 
 <div class="helpDock" aria-label="Ayuda de compra"><button id="openHelp" type="button" aria-label="Jugador de ayuda: abre el asistente de compra"> <span class="helpBubble" aria-hidden="true">¿Te ayudo?</span><svg class="helpPlayer" viewBox="0 0 76 84" aria-hidden="true" fill="none">
  <defs><linearGradient id="helperKit" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#54c7fb"/><stop offset="1" stop-color="#1557aa"/></linearGradient><linearGradient id="helperSkin" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f5bd89"/><stop offset="1" stop-color="#ae6744"/></linearGradient></defs>
@@ -632,12 +632,12 @@ const cartModal=qs('cart'),detailModal=qs('productDetail');
 const bagOpen=()=>{updateCart();if(!cartModal.open){qs('items').closest('.cartScroll').scrollTop=0;cartModal.showModal();}};
 const shirtFor=(p,m,back=false,key='')=>m?photoView(p,m,back):shirt(p,false,key);
 const defaultModel=p=>photoModels[p.id]?.[0];
-function addToBag(p,m,size,finish){
+function addToBag(p,m,size,finish,qty=1){
  if(!p||!sizes.includes(size)||!['regular','thermal'].includes(finish))return false;
  const model=m?.id??'';
  const line=cart.find(x=>x.id===p.id&&x.size===size&&x.finish===finish&&((getModel(p,x.model)??defaultModel(p))?.id??'')===model);
- const have=line?.qty??0;if(have>=stockOf(model,size)){qs('status').textContent='No quedan más unidades en talla '+size+'.';clearTimeout(timer);timer=setTimeout(()=>qs('status').textContent='',2500);return false;}
- if(line){line.model=model;line.qty=Math.min(10,line.qty+1);}else cart.push({id:p.id,model,size,finish,qty:1});
+ const have=line?.qty??0;if(!Number.isInteger(qty)||qty<1||have+qty>Math.min(10,stockOf(model,size))){qs('status').textContent='No quedan más unidades en talla '+size+'.';clearTimeout(timer);timer=setTimeout(()=>qs('status').textContent='',2500);return false;}
+ if(line){line.model=model;line.qty+=qty;}else cart.push({id:p.id,model,size,finish,qty});
  metricsTrack('cart_add',p.id);updateCart();
  clearTimeout(timer);
  qs('status').textContent='Agregada: '+(m?.title??p.name)+' · Talla '+size;
@@ -675,6 +675,30 @@ new MutationObserver(syncModalScroll).observe(detailModal,{attributes:true,attri
 new MutationObserver(syncModalScroll).observe(qs('neon-nav'),{attributes:true,attributeFilter:['open']});
 let detailProduct,detailModel,detailCard,detailView='front',detailSize='';
 const detailThumbs=qs('detailViews');
+const detailQuantity=qs('detailQuantity');
+function detailRemaining(){
+ if(!detailModel||!sizes.includes(detailSize))return 10;
+ const have=cart.filter(x=>x.model===detailModel.id&&x.size===detailSize&&x.finish===finishFor(detailModel)).reduce((n,x)=>n+x.qty,0);
+ return Math.max(0,Math.min(10,stockOf(detailModel.id,detailSize))-have);
+}
+function syncDetailQuantity(){
+ const left=detailRemaining();
+ detailQuantity.max=String(Math.max(1,left));
+ detailQuantity.disabled=left===0;
+ qs('detailAdd').disabled=qs('detailBuy').disabled=left===0;
+ if(left===0)qs('detailFeedback').textContent='Ya tienes todas las unidades disponibles de esa talla.';
+ if(Number(detailQuantity.value)>left&&left>0)detailQuantity.value=String(left);
+}
+function drawDetailPrice(){
+ const item=liveModel(detailModel.id),price=item?.price;
+ const old=Number(item?.oldPrice??item?.old_price??0);
+ qs('detailPrice').innerHTML=price==null?'':(old>price?'<del>'+CLP.format(old)+'</del>':'')+'<div class="detailCurrentPrice"><strong>'+CLP.format(price)+'</strong>'+(old>price?'<span class="offer">Ahorras '+CLP.format(old-price)+'</span>':'')+'</div>';
+}
+function setDetailTheme(p){
+ detailModal.dataset.team=p.id;
+ detailModal.style.setProperty('--team-accent',/^#[0-9a-f]{6}$/i.test(p.base)?p.base:'#28659c');
+ detailModal.style.setProperty('--team-crest',logos[p.id]?'url("'+logos[p.id]+'")':'none');
+}
 function photoTexture(m,thumb=false){
  const texture=detailAssets[m.id]?.fabric;
  return texture?'<img class="detailTexture" '+(thumb?'loading="lazy"':'')+' decoding="async" alt="Detalle de la tela · '+esc(m.title)+'" src="/jerseys/'+texture+'">':'';
@@ -702,13 +726,13 @@ grid.addEventListener('click',e=>{
  const avail=sizes.filter(t=>stockOf(m.id,t)>0);
  qs('detailStock').textContent=avail.length?'Tallas disponibles: '+avail.join(', ')+(avail.some(t=>stockOf(m.id,t)<=2)?' · Últimas unidades':''):'Agotada';
  qs('detailSizes').innerHTML=sizeButtons(detailSize,m.id);
- qs('detailPrice').innerHTML='<strong>'+CLP.format(liveModel(m.id)?.price??0)+'</strong>';
- qs('detailFeedback').textContent='';
+ drawDetailPrice();
+ qs('detailFeedback').textContent='';detailQuantity.value='1';syncDetailQuantity();setDetailTheme(p);
  drawDetailThumbs();drawDetailPhoto();detailModal.showModal();detailModal.scrollTop=0;
 });
 qs('detailSizes').addEventListener('click',e=>{
  const button=e.target.closest('[data-size]');if(!button||button.disabled)return;
- detailSize=button.dataset.size;markSize(qs('detailSizes'),detailSize);qs('detailFeedback').textContent='';
+ detailSize=button.dataset.size;markSize(qs('detailSizes'),detailSize);qs('detailFeedback').textContent='';syncDetailQuantity();
 });
 detailThumbs.addEventListener('click',e=>{
  const b=e.target.closest('[data-detail-view]');if(!b)return;
@@ -717,8 +741,10 @@ detailThumbs.addEventListener('click',e=>{
 qs('detailForm').addEventListener('submit',e=>{
  e.preventDefault();if(!detailProduct||!detailModel||!detailCard)return;
  if(!sizes.includes(detailSize)||stockOf(detailModel.id,detailSize)<1){qs('detailFeedback').textContent='Elige una talla disponible.';qs('detailSizes').querySelector('button:not(:disabled)')?.focus();return;}
- if(!addToBag(detailProduct,detailModel,detailSize,finishFor(detailModel))){qs('detailFeedback').textContent='Ya tienes en el carrito todas las unidades disponibles de esa talla.';return;}
- pickedSizes.set(detailModel.id,detailSize);detailModal.close();bagOpen();
+ const qty=detailQuantity.valueAsNumber;
+ if(!Number.isInteger(qty)||qty<1||qty>detailRemaining()){qs('detailFeedback').textContent='Elige una cantidad válida para el stock disponible.';detailQuantity.focus();return;}
+ if(!addToBag(detailProduct,detailModel,detailSize,finishFor(detailModel),qty)){qs('detailFeedback').textContent='No quedan suficientes unidades para esa talla.';return;}
+ const buy=e.submitter?.value==='buy';pickedSizes.set(detailModel.id,detailSize);detailModal.close();bagOpen();if(buy)cartModal.dispatchEvent(new Event('juege:buy-now'));
 });
 render();updateCart();
 
