@@ -35,11 +35,43 @@ test('Mercado Pago: valida x-signature y consulta el pago en la API', async () =
   globalThis.fetch = async (url, init) => { calls.push([url, init]); return new Response(JSON.stringify(url.includes('/v1/payments/') ? { id: 123456, status: 'approved', transaction_amount: 53980, currency_id: 'CLP', external_reference: 'orden-1' } : { id: 'pref-1', init_point: 'https://mp.example/checkout' }), { status: 200 }); };
   const p = await mp.getPayment(null, id);
   assert.deepEqual(p, { id: '123456', status: 'approved', amount: 53980, currency: 'CLP', orderId: 'orden-1' });
+  process.env.MP_CHECKOUT = 'preferences';
   const c = await mp.createCheckout({ id: 'orden-1', code: 'J-ABC', token: 't', total: 53980, customer: { email: 'a@b.cl', name: 'A' }, expires_at: new Date() }, 'https://tienda.cl');
+  delete process.env.MP_CHECKOUT;
   assert.equal(c.url, 'https://mp.example/checkout');
   const body = JSON.parse(calls[1][1].body);
   assert.equal(body.items[0].unit_price, 53980); assert.equal(body.items[0].currency_id, 'CLP'); assert.equal(body.external_reference, 'orden-1');
   assert.equal(body.notification_url, 'https://tienda.cl/api/webhook?provider=mercadopago');
+});
+
+test('Mercado Pago Orders: crea la order, valida el aviso y traduce estados', async () => {
+  process.env.MP_TEST_PAYER_EMAIL = 'comprador@testuser.com';
+  const mp = await import('../api/_lib/payments/mercadopago.js');
+  let state = { status: 'processed', status_detail: 'accredited', total_paid_amount: '53980' };
+  const calls = [];
+  globalThis.fetch = async (url, init) => { calls.push([url, init]); return new Response(JSON.stringify(url.endsWith('/v1/orders') ? { id: 'ORDTST01ABC', checkout_url: 'https://mp.example/redirect?order_id=ORDTST01ABC' } : { id: 'ORDTST01ABC', external_reference: 'orden-1', total_amount: '53980', currency: 'CLP', ...state }), { status: 201 }); };
+  const order = { id: 'orden-1', code: 'J-ABC', token: 't', total: 53980, customer: { email: 'cliente@gmail.com', name: 'Ana Pérez Soto' }, expires_at: new Date(Date.now() + 45 * 60e3) };
+  const c = await mp.createCheckout(order, 'https://tienda.cl');
+  assert.equal(c.url, 'https://mp.example/redirect?order_id=ORDTST01ABC'); assert.equal(c.ref, 'ORDTST01ABC');
+  const [url, init] = calls[0], body = JSON.parse(init.body);
+  assert.equal(url, 'https://api.mercadopago.com/v1/orders');
+  assert.equal(init.headers['X-Idempotency-Key'], 'juege-order-orden-1');
+  assert.deepEqual([body.type, body.processing_mode, body.total_amount, body.items[0].unit_price], ['online', 'manual', '53980', '53980']);
+  assert.equal(body.payer.email, 'comprador@testuser.com', 'en sandbox usa el comprador de prueba');
+  assert.equal(body.payer.last_name, 'Pérez Soto'); assert.equal(body.expiration_time, 'PT45M');
+  assert.match(body.config.online.success_url, /pedido=J-ABC&t=t/);
+  const id = 'ORDTST01ABC', ts = '1735000000', reqId = 'r1';
+  const v1 = crypto.createHmac('sha256', 'secreto-webhook').update(`id:${id.toLowerCase()};request-id:${reqId};ts:${ts};`).digest('hex');
+  const note = mp.parseWebhook({ headers: { 'x-request-id': reqId, 'x-signature': `ts=${ts},v1=${v1}` } }, { type: 'order', action: 'order.processed', data: { id } }, { 'data.id': id, type: 'order' });
+  assert.equal(note.paymentId, 'order:ORDTST01ABC');
+  assert.deepEqual(await mp.getPayment(null, note.paymentId), { id: 'ORDTST01ABC', status: 'approved', amount: 53980, currency: 'CLP', orderId: 'orden-1' });
+  state = { status: 'failed', status_detail: 'rejected_by_issuer', total_paid_amount: '0' };
+  assert.equal((await mp.getPayment(null, note.paymentId)).status, 'rejected');
+  state = { status: 'processing', status_detail: 'pending_review_manual' };
+  assert.equal((await mp.getPayment(null, note.paymentId)).status, 'pending');
+  state = { status: 'created', status_detail: 'created' };
+  assert.equal((await mp.getPayment(null, note.paymentId)).status, 'created', 'creada sin pago: no cambia el pedido');
+  delete process.env.MP_TEST_PAYER_EMAIL;
 });
 
 test('el simulador de pagos y los cobros reales quedan bloqueados en producción', async () => {

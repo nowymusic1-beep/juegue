@@ -20,6 +20,8 @@ Página única (`index.html` + `tienda.js` + `tienda.css`), fotos en `jerseys/` 
 | `PAYMENT_PROVIDER` | `test` (simulador, solo fuera de producción) o `mercadopago`. Sin valor: no se puede pagar en línea y el carrito ofrece pedir por WhatsApp. |
 | `TEST_PAYMENT_SECRET` | 16+ caracteres, para el simulador. |
 | `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales de Mercado Pago (usar primero las de **prueba**). Webhook: `https://<dominio>/api/webhook?provider=mercadopago`, evento *Pagos*. |
+| `MP_TEST_PAYER_EMAIL` | Solo pruebas: correo del comprador de prueba de Mercado Pago (termina en `@testuser.com`). La API de Orders no acepta credenciales de prueba: el sandbox usa las credenciales de producción de un **usuario vendedor de prueba**. |
+| `MP_CHECKOUT` | Opcional. Por defecto usa la API de Orders (`/v1/orders`); `preferences` usa la API anterior. |
 | `STORE_LIVE` | `true` habilita cobros en **Production**. Sin esto, Production no cobra aunque haya credenciales. |
 | `SITE_URL` | Dominio público, para enlaces de retorno y del correo. |
 | `RESEND_API_KEY`, `MAIL_FROM` | Opcional: envío automático del correo de confirmación. |

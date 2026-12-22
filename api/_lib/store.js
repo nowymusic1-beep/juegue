@@ -258,9 +258,18 @@ export async function applyPayment(d, providerName, p) {
 }
 
 // ---------- Consulta del cliente ----------
+const lastCheck = new Map();
 export async function orderForCustomer(d, code, token) {
-  const [o] = await d.query('select * from orders where code=$1', [String(code ?? '')]);
+  let [o] = await d.query('select * from orders where code=$1', [String(code ?? '')]);
   if (!o || !token || o.token !== String(token)) throw httpError(404, 'No encontramos ese pedido.');
+  // Respaldo del webhook: al volver del pago, se consulta la order directamente a Mercado Pago (máx. cada 5 s).
+  if (o.status === 'pending_payment' && o.provider === 'mercadopago' && /^ORD/.test(o.provider_ref || '') && Date.now() - (lastCheck.get(o.id) ?? 0) > 5000) {
+    lastCheck.set(o.id, Date.now());
+    try {
+      const p = await providerByName('mercadopago').getPayment(d, 'order:' + o.provider_ref);
+      if (p) { await applyPayment(d, 'mercadopago', p); await flushOutbox(d).catch(() => {}); [o] = await d.query('select * from orders where id=$1', [o.id]); }
+    } catch (e) { console.error('consulta Mercado Pago', e.message); }
+  }
   const items = await d.query('select model_id,size,qty,unit_price,title from order_items where order_id=$1', [o.id]);
   return { code: o.code, status: o.status, paymentStatus: o.payment_status, fulfillment: o.fulfillment, tracking: o.tracking,
     items, subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total,
