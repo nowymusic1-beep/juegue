@@ -49,7 +49,8 @@ test('catálogo sembrado: camisetas de Pasión Fútbol a $19.990, solo tallas di
   assert.equal(cat.models.filter(m => !m.id.startsWith('nino-')).length, 57);
   assert.equal(cat.models.filter(m => m.id.startsWith('nino-')).length, 23, 'niños con stock');
   assert.deepEqual(cat.models.find(m => m.id === 'nino-247806').sizes, { 8: 1, 10: 1, 12: 1, 14: 1, 16: 1 });
-  assert.ok(cat.models.every(m => m.price === 19990));
+  assert.ok(cat.models.every(m => m.price === (/termosellad/i.test(m.title) ? 25000 : 19990)), 'termoselladas a $25.000, el resto a $19.990');
+  assert.equal(cat.models.filter(m => m.price === 25000).length, 12);
   const negra = cat.models.find(m => m.id === 'colo-colo-62');
   assert.deepEqual(negra.sizes, { S: 0, M: 1, L: 0, XL: 0, XXL: 0 }, 'Colo-Colo negra solo en M, como en Pasión Fútbol');
   assert.equal(cat.models.find(m => m.id === 'pf-247768').assets.back, 'pf/pf-247768-espalda.webp', 'UC con fotos de Pasión Fútbol');

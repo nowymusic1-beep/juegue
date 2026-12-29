@@ -85,7 +85,7 @@ p{color:#d6e6ff}
   <section class="hero"><div class="wrap heroIn">
     <span class="ad">Publicidad · ¡Juege!</span>
     <h1>¿Termosellada o <em>bordada</em>?</h1>
-    <p class="lead">Lo que conviene saber antes de elegir tu próxima camiseta. Mismo diseño, mismo precio, distinta terminación.</p>
+    <p class="lead">Lo que conviene saber antes de elegir tu próxima camiseta. Mismo diseño, distinta terminación y precio.</p>
     <div class="duo" aria-hidden="true">
       <figure><div class="frame"><img src="/jerseys/hd-colo-colo-31-front.webp" alt=""></div><figcaption>Termosellada</figcaption></figure>
       <figure><div class="frame"><img src="/jerseys/pf/pf-247834-frente.webp" alt=""></div><figcaption>Bordada</figcaption></figure>
@@ -93,7 +93,7 @@ p{color:#d6e6ff}
   </div></section>
 
   <div class="perks">
-    <div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/></svg><b>$19.990</b><span>Cada camiseta</span></div>
+    <div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M17 7H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/></svg><b>Desde $19.990</b><span>Termosellada $25.000</span></div>
     <div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h11v9H3zM14 10h4l3 3v3h-7M7 19a1.5 1.5 0 1 0 0-.1M17 19a1.5 1.5 0 1 0 0-.1"/></svg><b>Envío gratis</b><span>Sobre $49.990</span></div>
     <div><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.5 11.8a8.5 8.5 0 0 1-12.7 7.4L3 20.5l1.3-4.7A8.5 8.5 0 1 1 20.5 11.8Z"/></svg><b>WhatsApp</b><span>Pide en un mensaje</span></div>
   </div>
@@ -114,15 +114,15 @@ p{color:#d6e6ff}
 
     <span class="eyebrow">Encuentra tu camiseta</span>
     <h2>Estos modelos vienen en las dos versiones</h2>
-    <p>Todos a $19.990. Elige la terminación y pídela por WhatsApp.</p>
+    <p>Termosellada a $25.000 y bordada a $19.990. Elige la terminación y pídela por WhatsApp.</p>
     <div id="pairs"></div>
 
     <div class="cta">
-      <p>Llevando 3, el despacho es gratis.</p>
+      <p>Llevando 2 termoselladas, o 3 bordadas, el despacho es gratis.</p>
       <a class="buy" href="/#catalogo">Ver todas las camisetas</a>
     </div>
 
-    <p class="fine">Precio por camiseta: $19.990. Envío gratis en compras sobre $49.990. No despachamos a Isla de Pascua, Juan Fernández ni Futaleufú. Tallas sujetas a stock. Este artículo es publicidad de ¡Juege!.</p>
+    <p class="fine">Precio por camiseta: termosellada $25.000, bordada $19.990. Envío gratis en compras sobre $49.990. No despachamos a Isla de Pascua, Juan Fernández ni Futaleufú. Tallas sujetas a stock. Este artículo es publicidad de ¡Juege!.</p>
   </div>
 </main>
 
@@ -147,7 +147,7 @@ p{color:#d6e6ff}
   function card(o,label,bg){
     var wa='https://wa.me/'+WA+'?text='+encodeURIComponent('Hola, quiero la camiseta '+o.title+'. ¿Qué tallas tienen?');
     return '<article class="product"><div class="frame"><img loading="lazy" src="/jerseys/'+o.img+'" alt="'+esc(o.title)+'"></div>'
-      +'<div class="info"><span class="kind">'+label+'</span><span class="priceNow">$19.990</span>'
+      +'<div class="info"><span class="kind">'+label+'</span><span class="priceNow">'+(label==='Termosellada'?'$25.000':'$19.990')+'</span>'
       +'<a class="buy" target="_blank" rel="noopener noreferrer" href="'+wa+'">Pedir por WhatsApp</a>'
       +'<a class="see" href="/#catalogo">Ver en la tienda</a></div></article>';
   }
