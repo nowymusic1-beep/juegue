@@ -48,7 +48,7 @@ export async function db() {
 async function migrate(d) {
   await d.exec(SCHEMA);
   const [{ n }] = await d.query('select count(*)::int as n from models');
-  if (n > 0) return seedKids(d);
+  if (n > 0) { await seedKids(d); return termoPrice(d); }
   // Siembra única: catálogo de Pasión Fútbol a $19.990 con 1 unidad por talla disponible (aprobado por el dueño),
   // tarifas de despacho por zona y datos de la tienda. Después todo se administra en el panel.
   await d.tx(async t => {
@@ -64,6 +64,16 @@ async function migrate(d) {
     await t.query("insert into settings(key,value) values('store',$1::text::jsonb) on conflict do nothing", [JSON.stringify(SEED_STORE)]);
   });
   await seedKids(d);
+  await termoPrice(d);
+}
+
+// Una sola vez (pedido del dueño, 29-dic-2026): las camisetas termoselladas pasan a $25.000.
+// Solo cambia las que siguen a $19.990, para no pisar un precio editado a mano en el panel.
+async function termoPrice(d) {
+  await d.tx(async t => {
+    const first = await t.query("insert into settings(key,value) values('precio_termosellada_25000','true'::jsonb) on conflict do nothing returning key");
+    if (first.length) await t.query("update models set price=25000, updated_at=now() where title ilike '%termosellad%' and price=19990");
+  });
 }
 
 // Agrega los modelos de niño que falten, sin tocar los que ya existen (ni su precio o stock).
