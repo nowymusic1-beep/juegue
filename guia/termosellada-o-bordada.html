@@ -29,8 +29,8 @@ h1 em{color:var(--warm);font-style:italic;text-shadow:0 0 14px #ffd34570}
 .lead{font-size:1.03rem;color:#d6e6ff;margin:0 0 16px;max-width:46ch}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .duo figure{margin:0;text-align:center}
-.frame{aspect-ratio:1.1;border:1px solid #75ccff;border-radius:10px;box-shadow:inset 0 0 8px #1b90ff80,0 0 8px #1c9cff61;display:grid;place-items:center;overflow:hidden;background:#0b2348 center/cover no-repeat}
-.frame img{width:80%;filter:drop-shadow(0 10px 10px #000a)}
+.frame{aspect-ratio:1;border:1px solid #75ccff;border-radius:10px;box-shadow:inset 0 0 8px #1b90ff80,0 0 8px #1c9cff61;overflow:hidden;background:#0b2348}
+.frame img{display:block;width:100%;height:100%;object-fit:cover}
 .duo figcaption{margin-top:6px;font-size:.78rem;font-weight:950;font-style:italic;letter-spacing:.06em;text-transform:uppercase;color:var(--warm)}
 .perks{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #1e71a9;background:#040d22}
 .perks div{padding:11px 4px;text-align:center;border-right:1px solid #1e5a8d}.perks div:last-child{border:0}
@@ -87,8 +87,8 @@ p{color:#d6e6ff}
     <h1>¿Termosellada o <em>bordada</em>?</h1>
     <p class="lead">Lo que conviene saber antes de elegir tu próxima camiseta. Mismo diseño, mismo precio, distinta terminación.</p>
     <div class="duo" aria-hidden="true">
-      <figure><div class="frame" style="background-image:url(/jerseys/backgrounds/colo-colo-night.webp)"><img src="/jerseys/colo-colo-31.webp" alt=""></div><figcaption>Termosellada</figcaption></figure>
-      <figure><div class="frame" style="background-image:url(/jerseys/backgrounds/colo-colo-night.webp)"><img src="/jerseys/pf/pf-247834-frente.webp" alt=""></div><figcaption>Bordada</figcaption></figure>
+      <figure><div class="frame"><img src="/jerseys/hd-colo-colo-31-front.webp" alt=""></div><figcaption>Termosellada</figcaption></figure>
+      <figure><div class="frame"><img src="/jerseys/pf/pf-247834-frente.webp" alt=""></div><figcaption>Bordada</figcaption></figure>
     </div>
   </div></section>
 
@@ -137,16 +137,16 @@ p{color:#d6e6ff}
 (function(){
   var WA='56948427395';
   var pairs=[
-    {name:'Colo-Colo entrenamiento roja',bg:'colo-colo',t:{title:'Colo-Colo entrenamiento roja termosellada',img:'colo-colo-31.webp'},b:{title:'Colo-Colo entrenamiento roja bordada',img:'pf/pf-247834-frente.webp'}},
-    {name:'U. de Chile blanca y azul',bg:'u-de-chile',t:{title:'U. de Chile blanca y azul termosellada',img:'u-de-chile-32.webp'},b:{title:'U. de Chile blanca y azul bordada',img:'pf/pf-247830-frente.webp'}},
-    {name:'Real Madrid verde petróleo · Mbappé 10',bg:'real-madrid',t:{title:'Real Madrid verde petróleo termosellada · Mbappé 10',img:'real-madrid-21.webp'},b:{title:'Real Madrid verde petróleo bordada · Mbappé 10',img:'pf/pf-247860-frente.webp'}},
-    {name:'Argentina celeste y blanca · Messi 10',bg:'argentina',t:{title:'Argentina celeste y blanca termosellada · Messi 10',img:'argentina-33.webp'},b:{title:'Argentina celeste y blanca bordada · Messi 10',img:'pf/pf-247854-frente.webp'}},
-    {name:'Barcelona azulgrana · Yamal 10',bg:'barcelona',t:{title:'Barcelona azulgrana termosellada · Yamal 10',img:'barcelona-16.webp'},b:{title:'Barcelona azulgrana bordada · Yamal 10',img:'pf/pf-247858-frente.webp'}}
+    {name:'Colo-Colo entrenamiento roja',bg:'colo-colo',t:{title:'Colo-Colo entrenamiento roja termosellada',img:'hd-colo-colo-31-front.webp'},b:{title:'Colo-Colo entrenamiento roja bordada',img:'pf/pf-247834-frente.webp'}},
+    {name:'U. de Chile blanca y azul',bg:'u-de-chile',t:{title:'U. de Chile blanca y azul termosellada',img:'hd-u-de-chile-32-front.webp'},b:{title:'U. de Chile blanca y azul bordada',img:'pf/pf-247830-frente.webp'}},
+    {name:'Real Madrid verde petróleo · Mbappé 10',bg:'real-madrid',t:{title:'Real Madrid verde petróleo termosellada · Mbappé 10',img:'hd-real-madrid-21-front.webp'},b:{title:'Real Madrid verde petróleo bordada · Mbappé 10',img:'pf/pf-247860-frente.webp'}},
+    {name:'Argentina celeste y blanca · Messi 10',bg:'argentina',t:{title:'Argentina celeste y blanca termosellada · Messi 10',img:'hd-argentina-33-front.webp'},b:{title:'Argentina celeste y blanca bordada · Messi 10',img:'pf/pf-247854-frente.webp'}},
+    {name:'Barcelona azulgrana · Yamal 10',bg:'barcelona',t:{title:'Barcelona azulgrana termosellada · Yamal 10',img:'hd-barcelona-16-front.webp'},b:{title:'Barcelona azulgrana bordada · Yamal 10',img:'pf/pf-247858-frente.webp'}}
   ];
   function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function card(o,label,bg){
     var wa='https://wa.me/'+WA+'?text='+encodeURIComponent('Hola, quiero la camiseta '+o.title+'. ¿Qué tallas tienen?');
-    return '<article class="product"><div class="frame" style="background-image:url(/jerseys/backgrounds/'+bg+'-night.webp)"><img loading="lazy" src="/jerseys/'+o.img+'" alt="'+esc(o.title)+'"></div>'
+    return '<article class="product"><div class="frame"><img loading="lazy" src="/jerseys/'+o.img+'" alt="'+esc(o.title)+'"></div>'
       +'<div class="info"><span class="kind">'+label+'</span><span class="priceNow">$19.990</span>'
       +'<a class="buy" target="_blank" rel="noopener noreferrer" href="'+wa+'">Pedir por WhatsApp</a>'
       +'<a class="see" href="/#catalogo">Ver en la tienda</a></div></article>';
