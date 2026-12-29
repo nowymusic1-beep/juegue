@@ -79,3 +79,21 @@
 .fjToast.fjBad{border-color:#ff6b80}.fjToast.fjBad svg{color:#ff6b80}
 .fjToast button{flex:none;width:44px;height:44px;border-radius:9px;border:1px solid #397bb3;background:transparent;color:#f0f6ff;font-size:1.3rem;line-height:1;cursor:pointer}
 @media (prefers-reduced-motion: reduce){.fjSkel i,.fjRoll,.fjShot,.fjGoalBox>svg,.fjGol i,.fjShake,.fjSweep,.fjAdded.fjIn,.fjToast,.count.fjPop{animation:none}.fjGol b{animation:none;opacity:1}.fjShot{transform:translate(0,-46px) scale(.6)}}
+/* Botones de compra: siempre amarillos y brillantes (pedido del 29 dic). */
+@keyframes fjGlow{0%,100%{box-shadow:0 0 10px #fbd96666,0 4px 14px #fbd96633}50%{box-shadow:0 0 20px #fbd966cc,0 4px 22px #fbd96666}}
+html body .tribunaAdd,html body #detailBuy,html body #cart .checkout,html body #orderView .checkout{background:#fbd966!important;color:#142238!important;border:1px solid #ffe78f!important;font-weight:950!important;animation:fjGlow 2.4s ease-in-out infinite}
+html body .tribunaAdd svg,html body #detailBuy svg,html body #cart .checkout svg{stroke:#142238!important}
+html body .tribunaAdd:hover,html body #detailBuy:hover,html body #cart .checkout:hover:not(:disabled){background:#ffe78f!important;transform:translateY(-1px)}
+html body .tribunaAdd:active,html body #detailBuy:active,html body #cart .checkout:active:not(:disabled){background:#e8c24a!important;transform:translateY(1px)}
+html body #cart .checkout:disabled{opacity:.5;animation:none;box-shadow:none}
+/* Confianza: transporte, compra segura y medios de pago en el carro, la compra y el pie de página. */
+.fjTrust{display:grid;gap:10px;margin:14px 0 4px;padding:12px;border-radius:12px;border:1px solid #28659c;background:#0a1c35;color:#cae7ff;font-size:.78rem;line-height:1.35}
+.fjTrust .fjTrustRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.fjTrust .fjTrustRow b{color:#f0f6ff;font-size:.78rem;margin-right:2px}
+.fjTrust img{height:22px;width:auto;max-width:96px;background:#fff;border-radius:5px;padding:3px 6px;object-fit:contain}
+.fjTrust .fjSafe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fjTrust .fjSafe div{display:flex;gap:8px;align-items:flex-start}
+.fjTrust .fjSafe svg{flex:none;width:22px;height:22px;fill:none;stroke:#a2f1c4;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sitefoot .fjTrust{max-width:760px;margin:16px auto 0}
+@media(max-width:420px){.fjTrust .fjSafe{grid-template-columns:1fr}}
+@media (prefers-reduced-motion: reduce){html body .tribunaAdd,html body #detailBuy,html body #cart .checkout,html body #orderView .checkout{animation:none;box-shadow:0 0 14px #fbd96699}}

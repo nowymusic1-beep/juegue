@@ -202,7 +202,9 @@
       note.classList.remove('fjShake'); void note.offsetWidth; if (!quiet()) note.classList.add('fjShake');
     }, true);
     form.addEventListener('input', e => {
-      const f = e.target; if (!f.classList?.contains('fjFoul') || !f.checkValidity()) return;
+      const f = e.target; if (!f.classList?.contains('fjFoul')) return;
+      if (f.validity.customError) f.setCustomValidity(''); // tienda.js la vuelve a calcular al enviar
+      if (!f.checkValidity()) return;
       f.classList.remove('fjFoul'); f.removeAttribute('aria-describedby');
       const holder = f.closest('label') || f; const n = holder.nextElementSibling;
       if (n?.classList.contains('fjYellow')) n.remove();
@@ -244,4 +246,25 @@
       was = now;
     }).observe(savings, { childList: true, characterData: true, subtree: true });
   }
+})();
+
+// ---------- Confianza: logos de transporte, compra segura y medios de pago ----------
+(() => {
+  const SHIELD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.2 8-8 9.5C7.2 20 4 17 4 12V6z"/><path d="M8.5 12l2.5 2.5 4.5-4.5"/></svg>';
+  const LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v10H6z"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>';
+  const pays = '<div class="fjTrustRow" data-fj-pay hidden><b>Pagas con</b><img src="/pagos/tarjetas.svg" alt="Tarjetas de crédito y débito" loading="lazy"><img src="/pagos/mercado-pago.svg" alt="Mercado Pago" loading="lazy"></div>';
+  const block = (where) => '<div class="fjTrust" data-fj-trust="' + where + '">'
+    + '<div class="fjTrustRow"><b>Despachamos con</b><img src="/envios/blue-express.svg" alt="Blue Express" loading="lazy"><img src="/envios/starken.png" alt="Starken" loading="lazy"><img src="/envios/correos-chile.svg" alt="Correos de Chile" loading="lazy"></div>'
+    + pays
+    + '<div class="fjSafe"><div>' + SHIELD + '<span><b>Compra segura.</b> Pagas en el sitio del medio de pago; ¡Juege! no guarda datos de tarjeta.</span></div><div>' + LOCK + '<span><b>Conexión cifrada.</b> Tus datos viajan protegidos por HTTPS.</span></div></div></div>';
+  const cartFoot = document.querySelector('#cart .cartFooter');
+  cartFoot?.insertAdjacentHTML('beforebegin', block('carro'));
+  const foot = document.querySelector('.sitefoot .trust');
+  foot?.insertAdjacentHTML('afterend', block('pie'));
+  // Solo se muestran los medios de pago que la tienda tiene activos (tienda.js muestra #detailPaymentMethods con Mercado Pago).
+  const flag = document.getElementById('detailPaymentMethods'), label = document.getElementById('detailPaymentProvider');
+  const sync = () => { const on = Boolean(flag && !flag.hidden && /mercado/i.test(label?.textContent || '')); document.querySelectorAll('[data-fj-pay]').forEach(r => { r.hidden = !on; }); };
+  if (flag) new MutationObserver(sync).observe(flag, { attributes: true, attributeFilter: ['hidden'] });
+  if (label) new MutationObserver(sync).observe(label, { childList: true, characterData: true, subtree: true });
+  sync();
 })();
