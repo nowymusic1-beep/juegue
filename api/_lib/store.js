@@ -99,8 +99,7 @@ function cleanCustomer(c = {}) {
   if (!/^\+?\d{8,12}$/.test(out.phone)) bad.push('phone');
   if (!REGIONS.includes(out.region)) bad.push('region');
   if (!COMMUNES[out.region]?.includes(out.comuna)) bad.push('comuna');
-  // La calle y el número se piden después de pagar (flujo más corto). Si llegan antes, deben ser válidos.
-  if (out.address && out.address.length < 5) bad.push('address');
+  if (out.address.length < 5) bad.push('address');
   if (bad.length) throw Object.assign(httpError(400, 'Revisa los datos de despacho.'), { extra: { fields: bad } });
   return out;
 }
@@ -282,26 +281,6 @@ export async function orderForCustomer(d, code, token) {
   const [mail] = await d.query("select 1 from outbox where order_id=$1 and kind='confirmacion' and status='enviado' and error is null", [o.id]);
   return { emailSent: Boolean(mail), code: o.code, status: o.status, paymentStatus: o.payment_status, fulfillment: o.fulfillment, tracking: o.tracking,
     items, subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total,
-    customer: { name: o.customer.name, email: o.customer.email, comuna: o.customer.comuna, region: o.customer.region, address: o.customer.address || '', notes: o.customer.notes || '' },
-    needsAddress: !o.customer.address && ['paid', 'pending_payment'].includes(o.status),
-    canEditAddress: ['paid', 'pending_payment'].includes(o.status) && o.fulfillment === 'por_preparar',
+    customer: { name: o.customer.name, email: o.customer.email, comuna: o.customer.comuna, region: o.customer.region },
     createdAt: o.created_at, paidAt: o.paid_at };
-}
-
-// El cliente completa (o corrige) la dirección después de pagar, con el enlace secreto de su pedido.
-// Solo mientras el pedido no se ha preparado: después, cualquier cambio se coordina por WhatsApp.
-export async function setOrderAddress(d, code, token, input = {}) {
-  const [o] = await d.query('select * from orders where code=$1', [String(code ?? '')]);
-  if (!o || !token || o.token !== String(token)) throw httpError(404, 'No encontramos ese pedido.');
-  if (!['paid', 'pending_payment'].includes(o.status) || o.fulfillment !== 'por_preparar')
-    throw httpError(409, 'Este pedido ya no permite cambiar la dirección. Escríbenos por WhatsApp.');
-  const s = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
-  const address = s(input.address, 160), notes = s(input.notes, 300);
-  if (address.length < 5) throw Object.assign(httpError(400, 'Escribe la calle, el número y el depto. si tienes.'), { extra: { fields: ['address'] } });
-  const had = Boolean(o.customer.address);
-  await d.tx(async t => {
-    await t.query("update orders set customer = customer || jsonb_build_object('address', $2::text, 'notes', $3::text) where id=$1", [o.id, address, notes]);
-    await log(t, o.id, had ? 'El cliente cambió la dirección de despacho.' : 'El cliente agregó la dirección de despacho.');
-  });
-  return orderForCustomer(d, code, token);
 }
