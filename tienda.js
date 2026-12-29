@@ -102,7 +102,7 @@
   }
   const waText = q => 'Hola ¡Juege!, quiero comprar:\n' + q.lines.map(l => '• ' + l.title + ' · Talla ' + l.size + ' × ' + l.qty + ' — ' + money(l.qty * l.unit_price)).join('\n') + (region ? '\nDespacho a: ' + region : '') + (q.total != null ? '\nTotal: ' + money(q.total) : '');
 
-  const comunaOptions = (reg, selected = '') => { const z = shop?.zones.find(x => x.region === reg); return z ? '<option value="">Elige tu comuna</option>' + z.communes.map(c => '<option' + (c === selected ? ' selected' : '') + '>' + esc(c) + '</option>').join('') : ''; };
+  const comunaOptions = (reg, selected = '', list) => { const communes = list?.length ? list : shop?.zones.find(x => x.region === reg)?.communes; return communes?.length ? '<option value="">Elige tu comuna</option>' + communes.map(c => '<option' + (c === selected ? ' selected' : '') + '>' + esc(c) + '</option>').join('') : ''; };
   qs('shipRegion').addEventListener('change', e => { region = e.target.value; ls.set(LS.region, region); qs('formRegion').value = region; requestQuote(); });
   qs('couponFormCart').addEventListener('submit', e => {
     e.preventDefault(); e.stopImmediatePropagation();
@@ -191,7 +191,7 @@
     const saved = ls.get(LS.customer, {}), comuna = o.customer.comuna || saved.comuna || '', address = o.customer.address || (saved.comuna === comuna ? saved.address || '' : '');
     return '<form id="addressForm" class="addressAsk" novalidate><h3>' + (o.needsAddress ? '¿Dónde te la enviamos?' : 'Cambiar dirección') + '</h3>'
       + (o.needsAddress ? '<p class="dialogNote">Último paso: sin tu dirección no podemos despachar. Envío a ' + esc(o.customer.region) + '.</p>' : '')
-      + '<label>Comuna<select name="comuna" required>' + comunaOptions(o.customer.region, comuna) + '</select></label>'
+      + '<label>Comuna<select name="comuna" required>' + comunaOptions(o.customer.region, comuna, o.communes) + '</select></label>'
       + '<label>Dirección<input name="address" autocomplete="street-address" required minlength="5" maxlength="160" placeholder="Calle, número, depto." value="' + esc(address) + '"></label>'
       + '<label>Indicaciones (opcional)<input name="notes" maxlength="300" value="' + esc(o.customer.notes || '') + '"></label>'
       + '<p class="dialogNote" id="addressMsg" role="status"></p><button class="checkout" type="submit">Guardar dirección</button></form>';
