@@ -59,7 +59,7 @@ def checkout(pg, prefix, result, shot=False):
     pg.click('#goShip')
     f = '#shipForm '
     pg.fill(f + '[name=name]', 'Cliente Prueba'); pg.fill(f + '[name=email]', 'prueba@example.com'); pg.fill(f + '[name=phone]', '912345678')
-    pg.select_option(f + '[name=region]', 'Metropolitana'); pg.select_option(f + '[name=comuna]', 'Ñuñoa'); pg.fill(f + '[name=address]', 'Av. Siempre Viva 742')
+    pg.select_option(f + '[name=region]', 'Metropolitana')
     if shot: pg.screenshot(path=f'{SHOTS}/{prefix}-05-datos-despacho.png')
     pg.click(f + 'button[type=submit]')
     pg.wait_for_selector('#stepPay:not([hidden])')
@@ -71,6 +71,14 @@ def checkout(pg, prefix, result, shot=False):
     pg.click(f'button[value={result}]')
     pg.wait_for_selector('#orderView[open] .orderState')
     pg.wait_for_timeout(300)
+    if result == 'aprobar':
+        # La dirección se pide después de pagar.
+        pg.wait_for_selector('#addressForm')
+        if shot: pg.screenshot(path=f'{SHOTS}/{prefix}-08-direccion-despues-del-pago.png')
+        pg.select_option('#addressForm [name=comuna]', 'Ñuñoa'); pg.fill('#addressForm [name=address]', 'Av. Siempre Viva 742')
+        pg.click('#addressForm button[type=submit]')
+        pg.wait_for_selector('#orderBody .payAddress >> text=Av. Siempre Viva 742')
+        if shot: pg.screenshot(path=f'{SHOTS}/{prefix}-09-pedido-con-direccion.png')
     return summary, pg.inner_text('#orderBody'), pg.url
 
 def run(p, label, viewport, setup):

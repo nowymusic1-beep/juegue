@@ -102,12 +102,8 @@
   }
   const waText = q => 'Hola ¡Juege!, quiero comprar:\n' + q.lines.map(l => '• ' + l.title + ' · Talla ' + l.size + ' × ' + l.qty + ' — ' + money(l.qty * l.unit_price)).join('\n') + (region ? '\nDespacho a: ' + region : '') + (q.total != null ? '\nTotal: ' + money(q.total) : '');
 
-  function fillComunas(selected = '') {
-    const z = shop?.zones.find(x => x.region === qs('formRegion').value), sel = qs('formComuna');
-    sel.innerHTML = z ? '<option value="">Elige tu comuna</option>' + z.communes.map(c => '<option' + (c === selected ? ' selected' : '') + '>' + esc(c) + '</option>').join('') : '<option value="">Elige primero tu región</option>';
-  }
-  qs('formRegion').addEventListener('change', () => fillComunas());
-  qs('shipRegion').addEventListener('change', e => { region = e.target.value; ls.set(LS.region, region); qs('formRegion').value = region; fillComunas(); requestQuote(); });
+  const comunaOptions = (reg, selected = '', list) => { const communes = list?.length ? list : shop?.zones.find(x => x.region === reg)?.communes; return communes?.length ? '<option value="">Elige tu comuna</option>' + communes.map(c => '<option' + (c === selected ? ' selected' : '') + '>' + esc(c) + '</option>').join('') : ''; };
+  qs('shipRegion').addEventListener('change', e => { region = e.target.value; ls.set(LS.region, region); qs('formRegion').value = region; requestQuote(); });
   qs('couponFormCart').addEventListener('submit', e => {
     e.preventDefault(); e.stopImmediatePropagation();
     coupon = qs('couponInput').value.trim().toUpperCase(); ls.set(LS.coupon, coupon);
@@ -129,8 +125,8 @@
   qs('cart').addEventListener('click', e => { const b = e.target.closest('[data-back-step]'); if (b) { showStep(Number(b.dataset.backStep)); if (step === 1) requestQuote(); } });
   function openShipping() {
     const f = qs('shipForm'), saved = ls.get(LS.customer, {});
-    for (const k of ['name', 'email', 'phone', 'address']) if (!f.elements[k].value && saved[k]) f.elements[k].value = saved[k];
-    f.elements.region.value = region; if (!f.elements.comuna.value) fillComunas(saved.comuna); qs('shipFormMsg').textContent = ''; showStep(2);
+    for (const k of ['name', 'email', 'phone']) if (!f.elements[k].value && saved[k]) f.elements[k].value = saved[k];
+    f.elements.region.value = region; qs('shipFormMsg').textContent = ''; showStep(2);
     (f.querySelector('input:invalid, select:invalid') || f.elements.name).focus({ preventScroll: true });
   }
   qs('goShip').addEventListener('click', openShipping);
@@ -148,7 +144,7 @@
     f.elements.phone.setCustomValidity(/^\+?\d{8,12}$/.test(c.phone) ? '' : 'Escribe un teléfono válido, por ejemplo +56 9 1234 5678.');
     if (!f.reportValidity()) return;
     region = c.region; ls.set(LS.region, region); qs('shipRegion').value = region;
-    ls.set(LS.customer, { name: c.name, email: c.email, phone: c.phone, comuna: c.comuna, address: c.address });
+    ls.set(LS.customer, { ...ls.get(LS.customer, {}), name: c.name, email: c.email, phone: c.phone });
     qs('shipFormMsg').textContent = 'Calculando el total…';
     await requestQuote();
     const q = quoteData;
@@ -159,8 +155,8 @@
   function drawSummary(c, q) {
     qs('paySummary').innerHTML = '<ul class="payLines">' + q.lines.map(l => '<li><span>' + esc(l.title) + ' · Talla ' + esc(l.size) + ' × ' + l.qty + '</span><b>' + money(l.qty * l.unit_price) + '</b></li>').join('') + '</ul>'
       + row('Productos', money(q.subtotal)) + (q.discount ? row('Descuento (' + esc(q.coupon) + ')', '−' + money(q.discount), 'discount') : '')
-      + row('Envío a ' + esc(c.comuna) + (q.carrier ? ' · ' + esc(q.carrier) : '') + (q.eta ? ' · ' + esc(q.eta) : ''), q.shipping ? money(q.shipping) : 'Gratis') + row('Total a pagar', money(q.total), 'net grand')
-      + '<p class="payAddress"><b>' + esc(c.name) + '</b><br>' + esc(c.address) + ', ' + esc(c.comuna) + '<br>' + esc(c.email) + ' · ' + esc(c.phone) + '</p>';
+      + row('Envío a ' + esc(c.region) + (q.carrier ? ' · ' + esc(q.carrier) : '') + (q.eta ? ' · ' + esc(q.eta) : ''), q.shipping ? money(q.shipping) : 'Gratis') + row('Total a pagar', money(q.total), 'net grand')
+      + '<p class="payAddress"><b>' + esc(c.name) + '</b><br>' + esc(c.email) + ' · ' + esc(c.phone) + '<br>Tu dirección te la pedimos apenas termines de pagar.</p>';
     qs('payNow').textContent = 'Pagar ' + money(q.total) + (shop?.payments ? ' · ' + shop.payments.label : '');
     qs('payNow').disabled = false; qs('payMsg').textContent = shop?.payments?.test ? 'Entorno de prueba: no se realizará ningún cobro.' : 'Te llevaremos al sitio seguro del medio de pago.';
   }
@@ -190,7 +186,16 @@
     expired: ['El pedido venció sin pago', 'bad'], cancelled: ['Pedido cancelado', 'bad'], refunded: ['Pedido reembolsado', 'bad'],
   };
   const FULFILL = { por_preparar: 'Estamos preparando tu pedido.', preparado: 'Tu pedido está listo para despacho.', despachado: 'Tu pedido va en camino.', entregado: 'Pedido entregado.' };
-  let pollTimer = 0;
+  let pollTimer = 0, editingAddress = false, lastShown = '';
+  function addressForm(o) {
+    const saved = ls.get(LS.customer, {}), comuna = o.customer.comuna || saved.comuna || '', address = o.customer.address || (saved.comuna === comuna ? saved.address || '' : '');
+    return '<form id="addressForm" class="addressAsk" novalidate><h3>' + (o.needsAddress ? '¿Dónde te la enviamos?' : 'Cambiar dirección') + '</h3>'
+      + (o.needsAddress ? '<p class="dialogNote">Último paso: sin tu dirección no podemos despachar. Envío a ' + esc(o.customer.region) + '.</p>' : '')
+      + '<label>Comuna<select name="comuna" required>' + comunaOptions(o.customer.region, comuna, o.communes) + '</select></label>'
+      + '<label>Dirección<input name="address" autocomplete="street-address" required minlength="5" maxlength="160" placeholder="Calle, número, depto." value="' + esc(address) + '"></label>'
+      + '<label>Indicaciones (opcional)<input name="notes" maxlength="300" value="' + esc(o.customer.notes || '') + '"></label>'
+      + '<p class="dialogNote" id="addressMsg" role="status"></p><button class="checkout" type="submit">Guardar dirección</button></form>';
+  }
   async function showOrder(code, token, tries = 0) {
     const dlg = qs('orderView'), body = qs('orderBody');
     if (!dlg.open) dlg.showModal();
@@ -198,19 +203,38 @@
     let o;
     try { o = await getJSON('/api/order?code=' + encodeURIComponent(code) + '&t=' + encodeURIComponent(token)); }
     catch (e) { body.innerHTML = '<p>' + esc(e.message) + '</p>'; return; }
+    // Mientras el cliente escribe su dirección, la actualización automática no borra el formulario.
+    if (tries > 0 && qs('addressForm') && o.status === lastShown) { if (o.status === 'pending_payment' && o.paymentStatus !== 'pending' && tries < 40) pollTimer = setTimeout(() => showOrder(code, token, tries + 1), 3000); return; }
+    lastShown = o.status;
     const [title, tone] = STATES[o.status] ?? [o.status, 'wait'];
     let lead = '';
     if (o.status === 'paid') lead = '¡Gracias por tu compra, ' + esc(o.customer.name.split(' ')[0]) + '! ' + FULFILL[o.fulfillment] + (o.tracking ? ' Seguimiento: <b>' + esc(o.tracking) + '</b>.' : '') + (o.emailSent ? ' Enviamos el detalle a ' + esc(o.customer.email) + '.' : ' Guarda el enlace de esta página para seguir tu pedido.');
     else if (o.status === 'pending_payment') lead = o.paymentStatus === 'pending' ? 'Tu medio de pago informó que el pago está pendiente. Te confirmaremos apenas se acredite; tus tallas quedan reservadas.' : 'Estamos esperando la confirmación del medio de pago. Esta página se actualiza sola.';
     else if (o.status === 'rejected') lead = 'No se realizó ningún cobro. Tus productos siguen en el carrito para intentarlo de nuevo.';
     else lead = 'No se realizó ningún cobro por este pedido.';
-    body.innerHTML = '<div class="orderState" data-tone="' + tone + '"><b>' + title + '</b><span>Pedido ' + esc(o.code) + '</span></div><p>' + lead + '</p>'
+    const askAddress = o.addressEditable && (o.needsAddress || editingAddress);
+    body.innerHTML = '<div class="orderState" data-tone="' + tone + '"><b>' + title + '</b><span>Pedido ' + esc(o.code) + '</span></div>'
+      + (askAddress ? addressForm(o) : '') + '<p>' + lead + '</p>'
       + '<ul class="payLines">' + o.items.map(l => '<li><span>' + esc(l.title) + ' · Talla ' + esc(l.size) + ' × ' + l.qty + '</span><b>' + money(l.qty * l.unit_price) + '</b></li>').join('') + '</ul>'
       + row('Productos', money(o.subtotal)) + (o.discount ? row('Descuento', '−' + money(o.discount), 'discount') : '') + row('Envío', o.shipping ? money(o.shipping) : 'Gratis') + row(o.status === 'paid' ? 'Total pagado' : 'Total', money(o.total), 'net grand')
-      + '<p class="payAddress">Despacho a ' + esc(o.customer.comuna) + ', ' + esc(o.customer.region) + '</p>'
+      + (o.needsAddress ? '' : '<p class="payAddress">Despacho a ' + esc(o.customer.address) + ', ' + esc(o.customer.comuna) + ', ' + esc(o.customer.region) + (o.addressEditable ? ' <button type="button" class="linkBtn" id="editAddress">Cambiar</button>' : '') + '</p>')
       + (o.status === 'rejected' ? '<button class="checkout" type="button" id="retryPay">Volver al carrito</button>' : '')
       + '<p><a class="waOrder" target="_blank" rel="noopener" href="' + waLink('Hola ¡Juege!, consulto por mi pedido ' + o.code) + '">¿Dudas? Escríbenos por WhatsApp</a></p>';
     qs('retryPay')?.addEventListener('click', () => { dlg.close(); bagOpen(); });
+    qs('editAddress')?.addEventListener('click', () => { editingAddress = true; showOrder(code, token); });
+    qs('addressForm')?.addEventListener('submit', async e => {
+      e.preventDefault();
+      const f = e.target, a = Object.fromEntries(new FormData(f)), msg = qs('addressMsg'), btn = f.querySelector('button[type=submit]');
+      if (!f.reportValidity()) return;
+      btn.disabled = true; msg.textContent = 'Guardando…';
+      try {
+        await getJSON('/api/order?code=' + encodeURIComponent(code) + '&t=' + encodeURIComponent(token), { method: 'POST', body: JSON.stringify(a) });
+        ls.set(LS.customer, { ...ls.get(LS.customer, {}), comuna: a.comuna, address: a.address });
+        track('direccion_guardada', { now: true });
+        editingAddress = false; showOrder(code, token);
+      } catch (err) { btn.disabled = false; msg.textContent = err.message; }
+    });
+    if (askAddress && !qs('addressForm')?.elements.address.value) qs('addressForm')?.elements.comuna.focus({ preventScroll: true });
     if (o.status === 'paid') { const k = 'juege-medido-' + o.code; let done = false; try { done = localStorage.getItem(k); localStorage.setItem(k, '1'); } catch {} if (!done) track('compra', { valor: o.total, detalle: { unidades: o.items.reduce((n, i) => n + i.qty, 0), descuento: o.discount || 0 }, now: true }); }
     if (o.status === 'paid') { let paying = ''; try { paying = sessionStorage.getItem('juege-paying'); } catch {} if (paying === o.code) { cart = []; coupon = ''; ls.set(LS.coupon, ''); updateCart(); try { sessionStorage.removeItem('juege-paying'); } catch {} } }
     if (o.status === 'pending_payment' && o.paymentStatus !== 'pending' && tries < 40) pollTimer = setTimeout(() => showOrder(code, token, tries + 1), 3000);
@@ -253,7 +277,7 @@
         const d = await A('summary');
         qs('adminEnv').textContent = d.test ? '¡Juege! · PAGOS DE PRUEBA' : '¡Juege! · Panel';
         const c = Object.fromEntries(d.counts.map(x => [x.status, x]));
-        pane.innerHTML = '<h3>Resumen</h3><div class="metrics">' + [['Pagados', c.paid?.n ?? 0], ['Ventas pagadas', money(c.paid?.total ?? 0)], ['Esperando pago', c.pending_payment?.n ?? 0], ['Con alerta', d.review]].map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') + '</div>'
+        pane.innerHTML = '<h3>Resumen</h3><div class="metrics">' + [['Pagados', c.paid?.n ?? 0], ['Ventas pagadas', money(c.paid?.total ?? 0)], ['Esperando pago', c.pending_payment?.n ?? 0], ['Con alerta', d.review], ['Pagados sin dirección', d.noAddress ?? 0]].map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') + '</div>'
           + '<h4>Lista para lanzar</h4><ul class="checklist">' + d.checklist.map(i => '<li data-ok="' + i.ok + '"><b>' + (i.ok ? '✓' : '✗') + ' ' + esc(i.label) + '</b><span>' + esc(i.detail) + '</span></li>').join('') + '</ul>';
       }
       if (t === 'metrics') {
@@ -280,7 +304,7 @@
       if (t === 'orders') {
         const d = await A('orders' + (orderFilter ? '&status=' + orderFilter : ''));
         pane.innerHTML = '<h3>Pedidos</h3><label>Estado<select id="orderFilter"><option value="">Todos</option>' + Object.entries(ST).map(([k, v]) => '<option value="' + k + '"' + (k === orderFilter ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>'
-          + (d.orders.length ? table(['Pedido', 'Fecha', 'Cliente', 'Estado', 'Despacho', 'Total'], d.orders.map(o => '<tr><td><button type="button" class="linkBtn" data-order="' + o.id + '">' + esc(o.code) + '</button>' + (o.review && o.review !== 'resuelto' ? ' <span class="flag">⚠ ' + esc(o.review) + '</span>' : '') + '</td><td>' + dt(o.created_at) + '</td><td>' + esc(o.customer.name) + '<br><small>' + esc(o.customer.comuna) + '</small></td><td>' + (ST[o.status] ?? o.status) + (o.payment_status === 'pending' && o.status === 'pending_payment' ? ' (pago pendiente)' : '') + '</td><td>' + (o.status === 'paid' ? FUL[o.fulfillment] : '—') + '</td><td>' + money(o.total) + '</td></tr>'), 'ordersTable') : '<p>Aún no hay pedidos.</p>');
+          + (d.orders.length ? table(['Pedido', 'Fecha', 'Cliente', 'Estado', 'Despacho', 'Total'], d.orders.map(o => '<tr><td><button type="button" class="linkBtn" data-order="' + o.id + '">' + esc(o.code) + '</button>' + (o.review && o.review !== 'resuelto' ? ' <span class="flag">⚠ ' + esc(o.review) + '</span>' : '') + (o.needsAddress && ['paid', 'pending_payment'].includes(o.status) ? ' <span class="flag">⚠ falta dirección</span>' : '') + '</td><td>' + dt(o.created_at) + '</td><td>' + esc(o.customer.name) + '<br><small>' + esc(o.customer.comuna || o.customer.region) + '</small></td><td>' + (ST[o.status] ?? o.status) + (o.payment_status === 'pending' && o.status === 'pending_payment' ? ' (pago pendiente)' : '') + '</td><td>' + (o.status === 'paid' ? FUL[o.fulfillment] : '—') + '</td><td>' + money(o.total) + '</td></tr>'), 'ordersTable') : '<p>Aún no hay pedidos.</p>');
       }
       if (t === 'order') {
         const { order: o, items, log, outbox } = await A('order&id=' + encodeURIComponent(arg));
@@ -290,7 +314,8 @@
           + (o.review && o.review !== 'resuelto' ? '<p class="flag">⚠ Revisar: ' + esc(o.review) + '</p>' : '')
           + table(['Camiseta', 'Talla', 'Cant.', 'Precio'], items.map(i => '<tr><td>' + esc(i.title) + '<br><small>' + esc(i.model_id) + '</small></td><td>' + esc(i.size) + '</td><td>' + i.qty + '</td><td>' + money(i.unit_price * i.qty) + '</td></tr>'))
           + '<div class="metrics"><div>Productos<b>' + money(o.subtotal) + '</b></div><div>Descuento<b>' + (o.discount ? '−' + money(o.discount) + ' ' + esc(o.coupon_code || '') : '—') + '</b></div><div>Envío<b>' + (o.shipping ? money(o.shipping) : 'Gratis') + '</b></div><div>Total<b>' + money(o.total) + '</b></div></div>'
-          + '<h4>Cliente y despacho</h4><p><b>' + esc(c.name) + '</b><br>' + esc(c.address) + ', ' + esc(c.comuna) + ', ' + esc(c.region) + (c.notes ? '<br>Indicaciones: ' + esc(c.notes) : '') + '<br>' + esc(c.email) + ' · <a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + '</a></p>'
+          + '<h4>Cliente y despacho</h4><p><b>' + esc(c.name) + '</b><br>' + (c.address && c.comuna ? esc(c.address) + ', ' + esc(c.comuna) + ', ' + esc(c.region) : '<span class="flag">⚠ Falta la dirección</span> · región ' + esc(c.region)) + (c.notes ? '<br>Indicaciones: ' + esc(c.notes) : '') + '<br>' + esc(c.email) + ' · <a href="tel:' + esc(c.phone) + '">' + esc(c.phone) + '</a></p>'
+          + (c.address && c.comuna ? '' : '<p>El cliente pagó y todavía no deja su dirección. No se puede preparar el despacho hasta tenerla. <a class="waOrder" target="_blank" rel="noopener" href="https://wa.me/' + phone + '?text=' + encodeURIComponent('Hola ' + c.name.split(' ')[0] + ', gracias por tu compra en ¡Juege! (pedido ' + o.code + '). Para despacharlo nos falta tu dirección: comuna, calle, número y depto. Puedes respondernos aquí o completarla en ' + location.origin + '/?pedido=' + o.code + '&t=' + o.token) + '">Pedir la dirección por WhatsApp</a></p>')
           + '<p>Pago: ' + esc(o.provider) + (o.provider_ref ? ' · ' + esc(o.provider_ref) : '') + (o.paid_at ? ' · pagado ' + dt(o.paid_at) : '') + '</p>'
           + '<form id="fulfillForm" data-id="' + o.id + '"><div class="adminInputs"><label>Despacho<select name="fulfillment"' + (o.status === 'paid' ? '' : ' disabled') + '>' + Object.entries(FUL).map(([k, v]) => '<option value="' + k + '"' + (k === o.fulfillment ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label><label>N° de seguimiento<input name="tracking" value="' + esc(o.tracking || '') + '"></label></div><label>Nota interna<input name="admin_note" value="' + esc(o.admin_note || '') + '"></label>' + (o.review && o.review !== 'resuelto' ? '<label class="check"><input type="checkbox" name="resolveReview"> Marcar alerta como resuelta</label>' : '') + '<button>Guardar</button></form>'
           + '<h4>Confirmación al cliente</h4>' + (mail ? '<p>Correo a ' + esc(mail.to_addr) + ': <b>' + esc(mail.status) + '</b>' + (mail.error ? ' (' + esc(mail.error) + ')' : '') + '</p><details><summary>Ver mensaje</summary><pre class="mailBody">' + esc(mail.body) + '</pre></details>'

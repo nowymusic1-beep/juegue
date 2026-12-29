@@ -129,3 +129,8 @@
 #productDetail[data-team="colombia"],#catalogo .product[data-gallery="colombia"]{--detail-stadium:url('/jerseys/backgrounds/colombia-night.webp')}
 #productDetail[data-team="noruega"],#catalogo .product[data-gallery="noruega"]{--detail-stadium:url('/jerseys/backgrounds/noruega-night.webp')}
 #productDetail[data-team="liverpool"],#catalogo .product[data-gallery="liverpool"]{--detail-stadium:url('/jerseys/backgrounds/liverpool-night.webp')}
+/* Dirección después del pago */
+.addressAsk{display:grid;gap:9px;margin:12px 0;padding:12px;border:1px solid #f5c518;border-radius:10px;background:#1a2a12}
+.addressAsk h3{margin:0;font-size:1rem;color:#ffe066}
+.addressAsk label{display:grid;gap:4px;font-size:.78rem;font-weight:800;color:#cae7ff}
+.addressAsk input,.addressAsk select{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid #426586;background:#0b1f36;color:#fff}

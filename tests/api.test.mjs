@@ -265,3 +265,36 @@ test('un arranque con la base ya sembrada no repite la siembra de niños', async
   assert.equal(writes, 0);
   assert.equal((await api('/api/catalog')).status, 200);
 });
+
+test('dirección después de pagar: se paga sin dirección, se completa con el enlace del pedido y el panel la exige para despachar', async () => {
+  const sinDir = customer({ email: 'despues@example.com', comuna: '', address: '' });
+  const c = await api('/api/checkout', { method: 'POST', body: { idempotencyKey: key(), items: [{ model: 'pf-247768', size: 'XL', qty: 1 }], customer: sinDir }, headers: { 'x-forwarded-for': '10.9.9.9' } });
+  assert.equal(c.status, 200, JSON.stringify(c.data));
+  const back = await pay(c.data.redirect, 'aprobar');
+  const code = back.searchParams.get('pedido'), t = back.searchParams.get('t');
+  let st = (await api('/api/order?code=' + code + '&t=' + t)).data;
+  assert.equal(st.status, 'paid'); assert.equal(st.needsAddress, true); assert.equal(st.addressEditable, true);
+  let o = await orderByCode(code);
+  assert.match(o.outbox[0].body, /Falta tu dirección/);
+  assert.equal((await adm('orders')).data.orders.find(x => x.code === code).needsAddress, true);
+  assert.equal((await adm('summary')).data.noAddress >= 1, true);
+  assert.equal((await adm('order.update', { id: o.order.id, fulfillment: 'despachado' })).status, 409, 'sin dirección no se despacha');
+  // token malo, comuna de otra región
+  assert.equal((await api('/api/order?code=' + code + '&t=malo', { method: 'POST', body: { comuna: 'Ñuñoa', address: 'Calle 1' } })).status, 404);
+  const mala = await api('/api/order?code=' + code + '&t=' + t, { method: 'POST', body: { comuna: 'Viña del Mar', address: 'Calle 1' } });
+  assert.equal(mala.status, 400); assert.deepEqual(mala.data.fields, ['comuna']);
+  const ok = await api('/api/order?code=' + code + '&t=' + t, { method: 'POST', body: { comuna: 'Ñuñoa', address: 'Av. Irarrázaval 1234, depto 5', notes: 'Timbre 5' } });
+  assert.equal(ok.status, 200);
+  st = (await api('/api/order?code=' + code + '&t=' + t)).data;
+  assert.equal(st.needsAddress, false); assert.equal(st.customer.comuna, 'Ñuñoa');
+  o = await orderByCode(code);
+  assert.equal(o.order.customer.address, 'Av. Irarrázaval 1234, depto 5'); assert.equal(o.order.shipping, c.data.total - o.order.subtotal + o.order.discount);
+  assert.ok(o.log.some(l => /completó la dirección/.test(l.msg)));
+  assert.equal((await adm('order.update', { id: o.order.id, fulfillment: 'despachado', tracking: 'BX123' })).status, 200);
+  assert.equal((await api('/api/order?code=' + code + '&t=' + t, { method: 'POST', body: { comuna: 'Ñuñoa', address: 'Otra 99' } })).status, 409, 'ya despachado no se cambia');
+});
+
+test('sin región no se puede pagar (el envío depende de ella)', async () => {
+  const c = await api('/api/checkout', { method: 'POST', body: { idempotencyKey: key(), items: [{ model: 'pf-247768', size: 'XL', qty: 1 }], customer: customer({ email: 'sinregion@example.com', region: '', comuna: '', address: '' }) } });
+  assert.equal(c.status, 400); assert.deepEqual(c.data.fields, ['region']);
+});
