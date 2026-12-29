@@ -112,6 +112,8 @@ export const hasAddress = c => Boolean(c?.comuna && c?.address);
 
 // ---------- Dirección después de pagar ----------
 const ADDRESS_OPEN = ['pending_payment', 'paid'];
+// Una sola regla para la API y el formulario: se puede dar o cambiar la dirección mientras el pedido no haya salido.
+const addressOpen = o => ADDRESS_OPEN.includes(o.status) && !['despachado', 'entregado'].includes(o.fulfillment);
 export async function saveAddress(d, code, token, input = {}) {
   const s = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
   return d.tx(async t => {
@@ -310,6 +312,6 @@ export async function orderForCustomer(d, code, token) {
   return { emailSent: Boolean(mail), code: o.code, status: o.status, paymentStatus: o.payment_status, fulfillment: o.fulfillment, tracking: o.tracking,
     items, subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total,
     customer: { name: o.customer.name, email: o.customer.email, comuna: o.customer.comuna || '', region: o.customer.region, address: o.customer.address || '', notes: o.customer.notes || '' },
-    needsAddress: !hasAddress(o.customer), communes: COMMUNES[o.region] ?? [], addressEditable: ADDRESS_OPEN.includes(o.status) && !['despachado', 'entregado'].includes(o.fulfillment),
+    needsAddress: !hasAddress(o.customer), communes: COMMUNES[o.region] ?? [], addressEditable: addressOpen(o),
     createdAt: o.created_at, paidAt: o.paid_at };
 }
