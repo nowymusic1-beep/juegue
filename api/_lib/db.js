@@ -67,7 +67,9 @@ async function migrate(d) {
 }
 
 // Agrega los modelos de niño que falten, sin tocar los que ya existen (ni su precio o stock).
+// La marca se guarda en la misma transacción que la siembra: si existe, no hay nada que hacer en este arranque.
 async function seedKids(d) {
+  if ((await d.query("select 1 from settings where key='ninos_colo_u_madrid'")).length) return;
   await d.tx(async t => {
     let i = 1000;
     for (const m of kids) {

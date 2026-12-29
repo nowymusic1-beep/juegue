@@ -254,3 +254,14 @@ test('un cupón con fecha vale hasta el final de ese día en Chile', async () =>
   assert.equal((await adm('coupons')).data.coupons.find(c => c.code === 'SINFECHA').expires_at, null);
   assert.equal((await adm('coupon.save', { code: 'MALA', kind: 'pct', value: 10, expires_at: 'mañana' })).status, 400);
 });
+
+test('un arranque con la base ya sembrada no repite la siembra de niños', async () => {
+  const { db, setDb } = await import('../api/_lib/db.js');
+  const real = await db();
+  let writes = 0;
+  const count = c => ({ ...c, query: (text, params) => { if (/^insert|^update/i.test(text)) writes++; return c.query(text, params); } });
+  setDb({ ...count(real), tx: fn => real.tx(t => fn(count(t))) });
+  try { await db(); } finally { setDb(real); await db(); }
+  assert.equal(writes, 0);
+  assert.equal((await api('/api/catalog')).status, 200);
+});
