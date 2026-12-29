@@ -315,7 +315,7 @@
       if (f.id === 'adminLogin') { await A('login', { password: v.password }); drawNav(); show(tab); return; }
       if (f.classList.contains('productRow')) {
         const stock = {}, stockBase = {}, btn = f.querySelector('button');
-        for (const s of ['S', 'M', 'L', 'XL', 'XXL']) if (v['stock_' + s] !== undefined) { stock[s] = Number(v['stock_' + s] || 0); stockBase[s] = Number(f.elements['stock_' + s].defaultValue); }
+        for (const i of f.querySelectorAll('[name^=stock_]')) { const s = i.name.slice(6); stock[s] = Number(i.value || 0); stockBase[s] = Number(i.defaultValue); }
         btn.disabled = true;
         try {
           await A('product.update', { id: f.dataset.id, title: v.title, price: v.price === '' ? null : Number(v.price), active: Boolean(v.active), stock, stockBase });
