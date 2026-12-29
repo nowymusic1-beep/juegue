@@ -261,7 +261,7 @@
         const top = d.funnel[0]?.sesiones || 0, pct = v => top ? Math.round(v / top * 100) + '%' : '—';
         const TIPO = { click: 'Clic', click_whatsapp: 'WhatsApp', click_salida: 'Salida a otro sitio' };
         const titles = Object.fromEntries((typeof products !== 'undefined' ? products : []).map(p => [p.id, p.club]));
-        const csv = rows => 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map(r => r.map(c => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(';')).join('\n'));
+        const csv = rows => 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map(r => r.map(c => '"' + String(c ?? '').replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"').join(';')).join('\n'));
         pane.innerHTML = '<h3>Clics y visitas</h3><label class="metricRange">Período<select id="metricDays">' + [[1, 'Últimas 24 horas'], [7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [90, 'Últimos 90 días']].map(([v, l]) => '<option value="' + v + '"' + (v === metricDays ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
           + '<div class="metrics">' + [['Visitantes', n(T.visitantes)], ['Visitas', n(T.visitas)], ['Clics', n(T.clics)], ['Compras', n(T.compras) + (T.vendido ? ' · ' + money(T.vendido) : '')]].map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') + '</div>'
           + '<h4>Embudo de compra (sesiones)</h4>' + table(['Paso', 'Sesiones', 'Del total'], d.funnel.map(f => '<tr><td>' + esc(f.label) + '</td><td>' + n(f.sesiones) + '</td><td>' + pct(f.sesiones) + '</td></tr>'))
