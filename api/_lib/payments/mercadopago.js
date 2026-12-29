@@ -83,12 +83,15 @@ export function parseWebhook(req, body, q) {
 // Estado de la order (API de Orders) → estado interno.
 const ORDER_STATUS = { processed: 'approved', failed: 'rejected', canceled: 'cancelled', expired: 'cancelled', processing: 'pending', action_required: 'pending', refunded: 'refunded', charged_back: 'charged_back' };
 
-export async function getPayment(_d, id) {
+export async function getPayment(d, id) {
   if (String(id).startsWith('order:')) {
     const o = await mp('/v1/orders/' + encodeURIComponent(id.slice(6)));
     const status = o.status === 'processed' && o.status_detail !== 'accredited' ? 'pending' : ORDER_STATUS[o.status] ?? o.status;
     return { id: String(o.id), status, amount: Number(o.total_paid_amount ?? 0) || (status === 'approved' ? Number(o.total_amount) : 0), currency: o.currency || 'CLP', orderId: o.external_reference };
   }
   const p = await mp('/v1/payments/' + encodeURIComponent(id));
+  // Con la API de Orders manda la order: el aviso de su pago interno trae otro id y parecería un segundo pago.
+  const [own] = d ? await d.query('select provider_ref from orders where id=$1', [p.external_reference ?? '']) : [];
+  if (/^ORD/.test(own?.provider_ref || '')) return getPayment(d, 'order:' + own.provider_ref);
   return { id: String(p.id), status: p.status, amount: p.transaction_amount, currency: p.currency_id, orderId: p.external_reference };
 }

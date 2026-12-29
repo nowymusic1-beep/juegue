@@ -196,7 +196,7 @@
     catch (e) { body.innerHTML = '<p>' + esc(e.message) + '</p>'; return; }
     const [title, tone] = STATES[o.status] ?? [o.status, 'wait'];
     let lead = '';
-    if (o.status === 'paid') lead = '¡Gracias por tu compra, ' + esc(o.customer.name.split(' ')[0]) + '! ' + FULFILL[o.fulfillment] + (o.tracking ? ' Seguimiento: <b>' + esc(o.tracking) + '</b>.' : '') + ' Enviamos el detalle a ' + esc(o.customer.email) + '.';
+    if (o.status === 'paid') lead = '¡Gracias por tu compra, ' + esc(o.customer.name.split(' ')[0]) + '! ' + FULFILL[o.fulfillment] + (o.tracking ? ' Seguimiento: <b>' + esc(o.tracking) + '</b>.' : '') + (o.emailSent ? ' Enviamos el detalle a ' + esc(o.customer.email) + '.' : ' Guarda el enlace de esta página para seguir tu pedido.');
     else if (o.status === 'pending_payment') lead = o.paymentStatus === 'pending' ? 'Tu medio de pago informó que el pago está pendiente. Te confirmaremos apenas se acredite; tus tallas quedan reservadas.' : 'Estamos esperando la confirmación del medio de pago. Esta página se actualiza sola.';
     else if (o.status === 'rejected') lead = 'No se realizó ningún cobro. Tus productos siguen en el carrito para intentarlo de nuevo.';
     else lead = 'No se realizó ningún cobro por este pedido.';
@@ -314,8 +314,16 @@
     try {
       if (f.id === 'adminLogin') { await A('login', { password: v.password }); drawNav(); show(tab); return; }
       if (f.classList.contains('productRow')) {
-        const stock = {}; for (const s of ['S', 'M', 'L', 'XL', 'XXL']) if (v['stock_' + s] !== undefined) stock[s] = Number(v['stock_' + s] || 0);
-        await A('product.update', { id: f.dataset.id, title: v.title, price: v.price === '' ? null : Number(v.price), active: Boolean(v.active), stock });
+        const stock = {}, stockBase = {}, btn = f.querySelector('button');
+        for (const s of ['S', 'M', 'L', 'XL', 'XXL']) if (v['stock_' + s] !== undefined) { stock[s] = Number(v['stock_' + s] || 0); stockBase[s] = Number(f.elements['stock_' + s].defaultValue); }
+        btn.disabled = true;
+        try {
+          await A('product.update', { id: f.dataset.id, title: v.title, price: v.price === '' ? null : Number(v.price), active: Boolean(v.active), stock, stockBase });
+          for (const s in stock) f.elements['stock_' + s].defaultValue = stock[s];
+        } catch (err) {
+          if (err.data?.size) { const i = f.elements['stock_' + err.data.size]; i.defaultValue = i.value = err.data.stock; }
+          throw err;
+        } finally { btn.disabled = false; }
         say('Guardado: ' + v.title + '.'); loadCatalog(); return;
       }
       if (f.id === 'fulfillForm') { await A('order.update', { id: f.dataset.id, fulfillment: v.fulfillment, tracking: v.tracking, admin_note: v.admin_note, resolveReview: Boolean(v.resolveReview) }); say('Pedido actualizado.'); return show('order', f.dataset.id); }

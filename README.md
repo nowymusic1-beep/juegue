@@ -3,7 +3,7 @@
 Página única (`index.html` + `tienda.js` + `tienda.css`), fotos en `jerseys/` y funciones de Vercel en `api/` con Postgres.
 
 ## Qué hace
-- **Catálogo e inventario reales.** Cada modelo fotografiado tiene precio, estado *publicado* y stock por talla (S–XXL) en la base de datos. La tienda solo muestra modelos publicados, con precio y al menos una talla con stock; las tallas agotadas aparecen deshabilitadas. Al crear la base los 47 modelos quedan **sin precio ni stock**: nada se publica hasta que el dueño lo carga en el panel.
+- **Catálogo e inventario reales.** Cada modelo fotografiado tiene precio, estado *publicado* y stock por talla (S–XXL) en la base de datos. La tienda solo muestra modelos publicados, con precio y al menos una talla con stock; las tallas agotadas aparecen deshabilitadas. Al crear la base se cargan 57 modelos **ya publicados** a $19.990, con 1 unidad por talla disponible (`api/_lib/seed-catalog.js`). Después, precios y stock se administran en el panel.
 - **Carrito y checkout en CLP.** El servidor recalcula precios, cupones y envío (el navegador nunca define montos). Envío gratis solo si los productos, **después de descuentos**, suman **más de $49.990**. El total con envío se muestra antes de pagar.
 - **Reserva de stock.** Al crear el pedido se descuenta el stock de forma atómica (no se vende dos veces la última unidad). Si el pago se rechaza, se cancela o pasan 45 minutos sin pagar, el stock y el cupón se liberan. Un pago *pendiente* extiende la reserva a 72 h.
 - **Pagos verificados en el servidor.** La notificación del proveedor se autentica (firma), se deduplica y el pago se consulta al proveedor antes de marcar el pedido como pagado; también se valida monto y moneda. Una notificación repetida no duplica el pedido ni la confirmación.
@@ -19,7 +19,7 @@ Página única (`index.html` + `tienda.js` + `tienda.css`), fotos en `jerseys/` 
 | `ADMIN_SESSION_SECRET` | Texto aleatorio de 32+ caracteres para firmar la sesión del panel. |
 | `PAYMENT_PROVIDER` | `test` (simulador, solo fuera de producción) o `mercadopago`. Sin valor: no se puede pagar en línea y el carrito ofrece pedir por WhatsApp. |
 | `TEST_PAYMENT_SECRET` | 16+ caracteres, para el simulador. |
-| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales de Mercado Pago (usar primero las de **prueba**). Webhook: `https://<dominio>/api/webhook?provider=mercadopago`, evento *Pagos*. |
+| `MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET` | Credenciales de Mercado Pago (usar primero las de **prueba**). Webhook: `https://<dominio>/api/webhook?provider=mercadopago`, evento *Order (Mercado Pago)*. Solo con `MP_CHECKOUT=preferences` se usa el evento *Pagos*. |
 | `MP_TEST_PAYER_EMAIL` | Solo pruebas: correo del comprador de prueba de Mercado Pago (termina en `@testuser.com`). La API de Orders no acepta credenciales de prueba: el sandbox usa las credenciales de producción de un **usuario vendedor de prueba**. |
 | `MP_CHECKOUT` | Opcional. Por defecto usa la API de Orders (`/v1/orders`); `preferences` usa la API anterior. |
 | `STORE_LIVE` | `true` habilita cobros en **Production**. Sin esto, Production no cobra aunque haya credenciales. |

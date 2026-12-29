@@ -10,6 +10,12 @@ const int = (v, { min = 0, max = 10_000_000, nullable = false } = {}) => {
   if (!Number.isInteger(n) || n < min || n > max) throw httpError(400, 'Número inválido: ' + v);
   return n;
 };
+// Un cupón con fecha vale hasta el final de ese día en Chile.
+const day = v => {
+  if (!v) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v) || Number.isNaN(Date.parse(v))) throw httpError(400, 'Fecha de vencimiento inválida.');
+  return v;
+};
 const text = (v, max) => String(v ?? '').trim().slice(0, max);
 
 export const STATUS = { pending_payment: 'Esperando pago', paid: 'Pagado', rejected: 'Pago rechazado', expired: 'Vencido sin pago', cancelled: 'Cancelado', refunded: 'Reembolsado' };
@@ -94,8 +100,17 @@ export async function run(d, action, input, q) {
       const r = await d.tx(async t => {
         const upd = await t.query('update models set price=$2, active=$3, title=coalesce(nullif($4,\'\'),title), updated_at=now() where id=$1 returning id', [input.id, price, active, title]);
         if (!upd.length) throw httpError(404, 'Modelo no encontrado.');
-        for (const s of SIZES) if (input.stock?.[s] !== undefined)
-          await t.query('update variants set stock=$3 where model_id=$1 and size=$2', [input.id, s, int(input.stock[s], { max: 9999 })]);
+        for (const s of SIZES) if (input.stock?.[s] !== undefined) {
+          const stock = int(input.stock[s], { max: 9999 });
+          // stockBase = lo que mostraba el panel al editar. Una talla sin cambios no se toca, y si se vendió
+          // entremedio se avisa en vez de reponer la unidad vendida.
+          const base = input.stockBase?.[s] === undefined ? null : int(input.stockBase[s], { max: 9999 });
+          if (base === stock) continue;
+          const done = await t.query('update variants set stock=$3 where model_id=$1 and size=$2 and ($4::int is null or stock=$4) returning stock', [input.id, s, stock, base]);
+          if (done.length || base === null) continue;
+          const [now] = await t.query('select stock from variants where model_id=$1 and size=$2', [input.id, s]);
+          if (now) throw Object.assign(httpError(409, `El stock de la talla ${s} cambió a ${now.stock} mientras editabas. No se guardó nada: revisa y guarda de nuevo.`), { extra: { size: s, stock: now.stock } });
+        }
         return upd;
       });
       return { ok: r.length === 1 };
@@ -119,9 +134,10 @@ export async function run(d, action, input, q) {
       if (!/^[A-Z0-9_-]{3,24}$/.test(code)) throw httpError(400, 'Código inválido (3 a 24 letras, números, - o _).');
       const kind = input.kind === 'amount' ? 'amount' : 'pct';
       const value = int(input.value, { min: 1, max: kind === 'pct' ? 90 : 500000 });
-      await d.query(`insert into coupons(code,kind,value,active,min_subtotal,max_uses,expires_at) values($1,$2,$3,$4,$5,$6,$7)
+      await d.query(`insert into coupons(code,kind,value,active,min_subtotal,max_uses,expires_at)
+        values($1,$2,$3,$4,$5,$6,(($7::text::date + 1)::timestamp at time zone 'America/Santiago') - interval '1 second')
         on conflict(code) do update set kind=excluded.kind,value=excluded.value,active=excluded.active,min_subtotal=excluded.min_subtotal,max_uses=excluded.max_uses,expires_at=excluded.expires_at`,
-      [code, kind, value, input.active !== false, int(input.min_subtotal ?? 0), int(input.max_uses, { min: 1, nullable: true }), input.expires_at || null]);
+      [code, kind, value, input.active !== false, int(input.min_subtotal ?? 0), int(input.max_uses, { min: 1, nullable: true }), day(input.expires_at)]);
       return { ok: true };
     }
     case 'store': return { store: await getStore(d) };
