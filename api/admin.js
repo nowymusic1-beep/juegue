@@ -10,7 +10,7 @@ export default handler(['GET', 'POST'], async (req, res) => {
   if (action === 'login' && req.method === 'POST') return send(res, 200, { ok: true }, { 'Set-Cookie': await login(d, req, input.password) });
   if (action === 'logout') return send(res, 200, { ok: true }, { 'Set-Cookie': logoutCookie() });
   requireAdmin(req);
-  const reads = ['summary', 'orders', 'order', 'products', 'shipping', 'coupons', 'store', 'session'];
+  const reads = ['summary', 'metrics', 'orders', 'order', 'products', 'shipping', 'coupons', 'store', 'session'];
   if (action === 'session') return send(res, 200, { ok: true });
   if (reads.includes(action) !== (req.method === 'GET')) return send(res, 405, { error: 'Método no permitido.' });
   send(res, 200, await run(d, action, input, q));

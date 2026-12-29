@@ -33,4 +33,10 @@ create table if not exists test_payments(id text primary key, order_id text not 
   status text not null, created_at timestamptz not null default now());
 create table if not exists login_attempts(ip text not null, at timestamptz not null default now());
 create index if not exists orders_created on orders(created_at desc);
+create table if not exists eventos(id bigserial primary key, created_at timestamptz not null default now(),
+  session_id text not null, visitor_id text, tipo text not null, pagina text, producto text, elemento text, valor numeric,
+  detalle jsonb, origen text, medio text, plataforma text, campana text, contenido text, termino text, referrer text,
+  dispositivo text, user_agent text, ip_hash text, pais text, region text, ciudad text);
+create index if not exists eventos_created on eventos(created_at desc);
+create index if not exists eventos_tipo on eventos(tipo, created_at desc);
 `;
