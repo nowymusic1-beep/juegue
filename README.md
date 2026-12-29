@@ -9,7 +9,8 @@ Página única (`index.html` + `tienda.js` + `tienda.css`), fotos en `jerseys/` 
 - **Pagos verificados en el servidor.** La notificación del proveedor se autentica (firma), se deduplica y el pago se consulta al proveedor antes de marcar el pedido como pagado; también se valida monto y moneda. Una notificación repetida no duplica el pedido ni la confirmación.
 - **Confirmación al cliente.** Página del pedido (`/?pedido=J-XXXXXX&t=…`) que se actualiza sola, y correo de confirmación encolado una sola vez por pedido (se envía si hay proveedor de correo; si no, el panel permite enviarlo por WhatsApp).
 - **Administración protegida** (botón *Administración* al pie o `/?admin`): resumen con lista de lanzamiento, pedidos con detalle e historial, estado de despacho y seguimiento, productos/precios/stock, despacho por región, cupones, datos de la tienda y políticas.
-- Fuera del lanzamiento: ruleta, métricas y catálogo Niños (oculto).
+- **Niños.** Pestaña propia con tallas 8 a 16 (`api/_lib/seed-kids.js`); se muestra solo si hay modelos con stock.
+- Fuera del lanzamiento: ruleta y métricas.
 
 ## Variables de entorno (Vercel → Settings → Environment Variables)
 | Variable | Para qué |

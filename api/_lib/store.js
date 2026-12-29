@@ -6,7 +6,9 @@ import { activeProvider, provider as providerByName, paymentsReason } from './pa
 import { queueConfirmation, flushOutbox } from './mail.js';
 import { COMMUNES } from './communes.js';
 
-export const SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+export const ADULT_SIZES = ['S', 'M', 'L', 'XL', 'XXL'];
+export const KID_SIZES = ['8', '10', '12', '14', '16'];
+export const SIZES = [...ADULT_SIZES, ...KID_SIZES];
 const HOLD_MINUTES = 45;      // reserva de stock mientras el cliente paga
 const PENDING_HOLD_HOURS = 72; // si el proveedor informa pago pendiente
 
