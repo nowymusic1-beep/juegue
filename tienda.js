@@ -7,6 +7,7 @@
   let shop = null, quoteData = null, quoteSeq = 0, quoteTimer = 0, step = 1, payKey = null, payKeyFor = '';
   let region = ls.get(LS.region, ''), coupon = ls.get(LS.coupon, '');
   const money = n => CLP.format(n);
+  const track = (tipo, data) => { try { window.juegeTrack?.(tipo, data); } catch {} };
   const waLink = text => 'https://wa.me/' + (shop?.whatsapp || '56948427395') + '?text=' + encodeURIComponent(text);
 
   async function getJSON(url, opts = {}) {
@@ -96,7 +97,7 @@
     if (q.problems.length) { ok = false; msg = 'Hay tallas sin stock suficiente en tu carrito. Ajusta las marcadas para continuar.'; }
     else if (q.total == null) { ok = false; msg = q.shippingNote; }
     else if (!shop?.payments) { ok = false; msg = 'El pago en línea aún no está habilitado. Puedes enviarnos este pedido por WhatsApp.'; }
-    note.innerHTML = esc(msg) + (!shop?.payments && !q.problems.length ? ' <a class="waOrder" target="_blank" rel="noopener" href="' + waLink(waText(q)) + '">Pedir por WhatsApp</a>' : '');
+    note.innerHTML = esc(msg) + (!shop?.payments && !q.problems.length ? ' <a class="waOrder" data-track="Pedir por WhatsApp (carrito)" data-wa-order target="_blank" rel="noopener" href="' + waLink(waText(q)) + '">Pedir por WhatsApp</a>' : '');
     go.disabled = !ok;
   }
   const waText = q => 'Hola ¡Juege!, quiero comprar:\n' + q.lines.map(l => '• ' + l.title + ' · Talla ' + l.size + ' × ' + l.qty + ' — ' + money(l.qty * l.unit_price)).join('\n') + (region ? '\nDespacho a: ' + region : '') + (q.total != null ? '\nTotal: ' + money(q.total) : '');
@@ -122,6 +123,7 @@
     document.querySelectorAll('.cartSteps li').forEach(li => li.toggleAttribute('aria-current', Number(li.dataset.step) === n));
     document.querySelectorAll('.cartSteps li[aria-current]').forEach(li => li.setAttribute('aria-current', 'step'));
     qs('cart').querySelector('.cartScroll').scrollTop = 0;
+    if (qs('cart').open) track('paso_checkout', { elemento: ['carrito', 'despacho', 'pago'][n - 1], valor: quoteData?.total ?? null });
   }
   qs('cart').addEventListener('close', () => showStep(1));
   qs('cart').addEventListener('click', e => { const b = e.target.closest('[data-back-step]'); if (b) { showStep(Number(b.dataset.backStep)); if (step === 1) requestQuote(); } });
@@ -132,6 +134,7 @@
     (f.querySelector('input:invalid, select:invalid') || f.elements.name).focus({ preventScroll: true });
   }
   qs('goShip').addEventListener('click', openShipping);
+  qs('cart').addEventListener('click', e => { if (e.target.closest('[data-wa-order]')) track('pedido_whatsapp', { valor: quoteData?.total ?? null, now: true }); });
   qs('cart').addEventListener('juege:buy-now', async () => {
     if(!shop?.payments)return; // Sin pasarela: conserva el pedido por WhatsApp y la revisión del carrito.
     clearTimeout(quoteTimer);await requestQuote();
@@ -167,6 +170,7 @@
     const sig = JSON.stringify([cartItems(), coupon, c]);
     if (!payKey || payKeyFor !== sig) { payKey = crypto.randomUUID(); payKeyFor = sig; } // reintento del mismo pedido = misma clave
     qs('payNow').disabled = true; qs('payMsg').textContent = 'Creando tu pedido…';
+    track('iniciar_pago', { valor: q?.total ?? null, detalle: { medio: shop?.payments?.provider || null, unidades: cartItems().reduce((n, i) => n + i.qty, 0) }, now: true });
     try {
       const r = await getJSON('/api/checkout', { method: 'POST', body: JSON.stringify({ idempotencyKey: payKey, items: cartItems(), coupon, customer: c, expectedTotal: q.total }) });
       try { sessionStorage.setItem('juege-paying', r.code); } catch {}
@@ -207,6 +211,7 @@
       + (o.status === 'rejected' ? '<button class="checkout" type="button" id="retryPay">Volver al carrito</button>' : '')
       + '<p><a class="waOrder" target="_blank" rel="noopener" href="' + waLink('Hola ¡Juege!, consulto por mi pedido ' + o.code) + '">¿Dudas? Escríbenos por WhatsApp</a></p>';
     qs('retryPay')?.addEventListener('click', () => { dlg.close(); bagOpen(); });
+    if (o.status === 'paid') { const k = 'juege-medido-' + o.code; let done = false; try { done = localStorage.getItem(k); localStorage.setItem(k, '1'); } catch {} if (!done) track('compra', { valor: o.total, detalle: { unidades: o.items.reduce((n, i) => n + i.qty, 0), descuento: o.discount || 0 }, now: true }); }
     if (o.status === 'paid') { let paying = ''; try { paying = sessionStorage.getItem('juege-paying'); } catch {} if (paying === o.code) { cart = []; coupon = ''; ls.set(LS.coupon, ''); updateCart(); try { sessionStorage.removeItem('juege-paying'); } catch {} } }
     if (o.status === 'pending_payment' && o.paymentStatus !== 'pending' && tries < 40) pollTimer = setTimeout(() => showOrder(code, token, tries + 1), 3000);
   }
@@ -215,10 +220,10 @@
 
   // ---------- Administración ----------
   const admin = qs('admin'), pane = qs('adminPane'), nav = qs('adminNav');
-  const TABS = [['summary', 'Resumen'], ['orders', 'Pedidos'], ['products', 'Productos y stock'], ['shipping', 'Despacho'], ['coupons', 'Cupones'], ['store', 'Tienda y políticas']];
+  const TABS = [['summary', 'Resumen'], ['metrics', 'Clics y visitas'], ['orders', 'Pedidos'], ['products', 'Productos y stock'], ['shipping', 'Despacho'], ['coupons', 'Cupones'], ['store', 'Tienda y políticas']];
   const ST = { pending_payment: 'Esperando pago', paid: 'Pagado', rejected: 'Rechazado', expired: 'Vencido', cancelled: 'Cancelado', refunded: 'Reembolsado' };
   const FUL = { por_preparar: 'Por preparar', preparado: 'Preparado', despachado: 'Despachado', entregado: 'Entregado' };
-  let tab = 'summary', orderFilter = '', productFilter = '';
+  let tab = 'summary', orderFilter = '', productFilter = '', metricDays = 7;
   const A = (action, body) => getJSON('/api/admin?action=' + action, body ? { method: 'POST', body: JSON.stringify(body), headers: { 'X-Juege-Admin': '1' } } : {});
   const say = (t, bad = false) => { const f = qs('adminFeedback'); f.textContent = t; f.style.color = bad ? '#a5161f' : ''; };
   const dt = s => s ? new Date(s).toLocaleString('es-CL', { timeZone: 'America/Santiago', dateStyle: 'short', timeStyle: 'short' }) : '';
@@ -250,6 +255,27 @@
         const c = Object.fromEntries(d.counts.map(x => [x.status, x]));
         pane.innerHTML = '<h3>Resumen</h3><div class="metrics">' + [['Pagados', c.paid?.n ?? 0], ['Ventas pagadas', money(c.paid?.total ?? 0)], ['Esperando pago', c.pending_payment?.n ?? 0], ['Con alerta', d.review]].map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') + '</div>'
           + '<h4>Lista para lanzar</h4><ul class="checklist">' + d.checklist.map(i => '<li data-ok="' + i.ok + '"><b>' + (i.ok ? '✓' : '✗') + ' ' + esc(i.label) + '</b><span>' + esc(i.detail) + '</span></li>').join('') + '</ul>';
+      }
+      if (t === 'metrics') {
+        const d = await A('metrics&days=' + metricDays), T = d.totals, n = v => Number(v || 0).toLocaleString('es-CL');
+        const top = d.funnel[0]?.sesiones || 0, pct = v => top ? Math.round(v / top * 100) + '%' : '—';
+        const TIPO = { click: 'Clic', click_whatsapp: 'WhatsApp', click_salida: 'Salida a otro sitio' };
+        const titles = Object.fromEntries((typeof products !== 'undefined' ? products : []).map(p => [p.id, p.club]));
+        const csv = rows => 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map(r => r.map(c => '"' + String(c ?? '').replace(/"/g, '""') + '"').join(';')).join('\n'));
+        pane.innerHTML = '<h3>Clics y visitas</h3><label class="metricRange">Período<select id="metricDays">' + [[1, 'Últimas 24 horas'], [7, 'Últimos 7 días'], [30, 'Últimos 30 días'], [90, 'Últimos 90 días']].map(([v, l]) => '<option value="' + v + '"' + (v === metricDays ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>'
+          + '<div class="metrics">' + [['Visitantes', n(T.visitantes)], ['Visitas', n(T.visitas)], ['Clics', n(T.clics)], ['Compras', n(T.compras) + (T.vendido ? ' · ' + money(T.vendido) : '')]].map(([k, v]) => '<div>' + k + '<b>' + v + '</b></div>').join('') + '</div>'
+          + '<h4>Embudo de compra (sesiones)</h4>' + table(['Paso', 'Sesiones', 'Del total'], d.funnel.map(f => '<tr><td>' + esc(f.label) + '</td><td>' + n(f.sesiones) + '</td><td>' + pct(f.sesiones) + '</td></tr>'))
+          + '<h4>Lo que más tocan</h4><a class="linkBtn" data-metrics-csv download="juege-clics.csv" href="' + csv([['Elemento', 'Tipo', 'Zona', 'Clics', 'Sesiones'], ...d.clicks.map(c => [c.elemento, TIPO[c.tipo] || c.tipo, c.zona, c.n, c.sesiones])]) + '">Descargar en CSV</a>'
+          + (d.clicks.length ? table(['Botón o enlace', 'Dónde', 'Clics', 'Sesiones'], d.clicks.map(c => '<tr><td>' + esc(c.elemento) + (c.tipo !== 'click' ? ' <small>(' + (TIPO[c.tipo] || c.tipo) + ')</small>' : '') + '</td><td>' + esc(c.zona || '—') + '</td><td>' + n(c.n) + '</td><td>' + n(c.sesiones) + '</td></tr>')) : '<p>Todavía no hay clics registrados en este período.</p>')
+          + '<h4>Pantallas abiertas</h4>' + (d.screens.length ? table(['Pantalla', 'Veces', 'Sesiones'], d.screens.map(s => '<tr><td>' + esc(s.elemento) + '</td><td>' + n(s.n) + '</td><td>' + n(s.sesiones) + '</td></tr>')) : '<p>Sin datos aún.</p>')
+          + '<h4>Camisetas más vistas</h4>' + (d.products.length ? table(['Camiseta', 'Vistas', 'Agregadas al carrito'], d.products.map(p => '<tr><td>' + esc(p.titulo || p.producto) + '</td><td>' + n(p.vistas) + '</td><td>' + n(p.agregadas) + '</td></tr>')) : '<p>Sin datos aún.</p>')
+          + '<h4>Equipos elegidos o buscados</h4>' + (d.teams.length ? table(['Equipo', 'Veces'], d.teams.map(x => '<tr><td>' + esc(titles[x.equipo] || x.equipo) + '</td><td>' + n(x.n) + '</td></tr>')) : '<p>Sin datos aún.</p>')
+          + '<h4>De dónde llegan</h4>' + table(['Origen', 'Sesiones', 'Con pedido'], d.sources.map(s => '<tr><td>' + esc(s.plataforma) + '</td><td>' + n(s.sesiones) + '</td><td>' + n(s.con_pedido) + '</td></tr>'))
+          + (d.campaigns.length ? '<h4>Campañas (utm_campaign)</h4>' + table(['Campaña', 'Plataforma', 'Sesiones'], d.campaigns.map(c => '<tr><td>' + esc(c.campana) + '</td><td>' + esc(c.plataforma) + '</td><td>' + n(c.sesiones) + '</td></tr>')) : '')
+          + '<h4>Dispositivo</h4>' + table(['Dispositivo', 'Sesiones'], d.devices.map(x => '<tr><td>' + esc(x.dispositivo) + '</td><td>' + n(x.sesiones) + '</td></tr>'))
+          + '<h4>Hasta dónde bajan</h4>' + table(['Bajaron hasta', 'Sesiones'], d.scroll.map(x => '<tr><td>' + x.hasta + '% de la página</td><td>' + n(x.sesiones) + '</td></tr>'))
+          + '<h4>Por día</h4>' + table(['Día', 'Visitantes', 'Clics'], d.byDay.map(x => '<tr><td>' + esc(x.dia) + '</td><td>' + n(x.visitantes) + '</td><td>' + n(x.clics) + '</td></tr>'))
+          + '<p class="adminCaption">Medición anónima: no se guardan nombres, correos, teléfonos, direcciones ni lo que se escribe en los formularios. El panel no se mide.</p>';
       }
       if (t === 'orders') {
         const d = await A('orders' + (orderFilter ? '&status=' + orderFilter : ''));
@@ -306,7 +332,7 @@
     const m = e.target.closest('[data-mark-sent]');
     if (m) { await A('outbox.sent', { id: Number(m.dataset.markSent) }); say('Confirmación marcada como enviada.'); show('order', pane.querySelector('#fulfillForm').dataset.id); }
   });
-  pane.addEventListener('change', e => { if (e.target.id === 'orderFilter') { orderFilter = e.target.value; show('orders'); } });
+  pane.addEventListener('change', e => { if (e.target.id === 'orderFilter') { orderFilter = e.target.value; show('orders'); } if (e.target.id === 'metricDays') { metricDays = Number(e.target.value); show('metrics'); } });
   pane.addEventListener('input', e => { if (e.target.id === 'productFilter') { productFilter = e.target.value.trim().toLowerCase(); clearTimeout(e.target._t); e.target._t = setTimeout(() => show('products').then(() => { const f = qs('productFilter'); f?.focus(); f?.setSelectionRange(f.value.length, f.value.length); }), 350); } });
   pane.addEventListener('submit', async e => {
     e.preventDefault();

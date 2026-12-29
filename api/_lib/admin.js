@@ -3,6 +3,7 @@ import { SIZES, zones, releaseExpired } from './store.js';
 import { REGIONS } from './pricing.js';
 import { paymentsReason, activeProvider } from './payments/index.js';
 import { mailConfigured, flushOutbox } from './mail.js';
+import { metricsReport } from './metrics.js';
 
 const int = (v, { min = 0, max = 10_000_000, nullable = false } = {}) => {
   if (nullable && (v === null || v === '' || v === undefined)) return null;
@@ -52,6 +53,7 @@ export async function run(d, action, input, q) {
       const review = await d.query("select count(*)::int as n from orders where review is not null and review<>'resuelto'");
       return { checklist: await launchChecklist(d), counts, review: review[0].n, test: process.env.PAYMENT_PROVIDER === 'test' };
     }
+    case 'metrics': return metricsReport(d, q);
     case 'orders': {
       await releaseExpired(d);
       const st = q.status && STATUS[q.status] ? q.status : null;

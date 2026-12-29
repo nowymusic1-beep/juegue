@@ -37,3 +37,12 @@ npm test                    # API: talla agotada, aprobado/rechazado/pendiente, 
 PORT=3100 npm run dev & python3 tests/e2e.py   # recorrido completo en navegador, móvil y escritorio
 ```
 Con `DATABASE_URL` definido, el servidor local y las pruebas usan ese Postgres (las pruebas cargan sus propios datos: usar una base vacía de pruebas, nunca la de producción).
+
+## Medición de clics y visitas
+
+Igual que en Nutrición Pura, la tienda mide de forma anónima lo que hacen los clientes: visitas, origen (utm, Instagram, TikTok, Google…), cada botón o enlace que tocan, las pantallas que abren (ficha, carrito, ayuda, menú), cuánto bajan en la página y el embudo de compra (ver camiseta → carrito → despacho → pago o pedido por WhatsApp → compra).
+
+- `track.js` envía los eventos a `/api/track`, que los guarda en la tabla `eventos` de la misma base (se crea sola al arrancar).
+- Se ven en el panel, pestaña **Clics y visitas**, con filtro de 24 horas a 90 días y descarga en CSV.
+- No guarda nombre, correo, teléfono, dirección ni lo que se escribe en formularios. La IP no se guarda: solo un código que cambia cada día. El panel de administración no se mide.
+- No necesita variables nuevas. `TRACK_SALT` es opcional (si no está, usa `ADMIN_SESSION_SECRET`).
