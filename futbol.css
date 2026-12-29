@@ -1,0 +1,81 @@
+/* ¡Juege! · Detalles futboleros (íconos estilo A, cargas 2·3·4, animaciones 1·3·4·5, diálogos y avisos). */
+.fjLayer{position:fixed;inset:0;margin:0;padding:0;border:0;background:transparent;width:100vw;height:100dvh;max-width:none;max-height:none;overflow:visible;pointer-events:none;z-index:2147483000}
+.fjLayer:not([popover]){position:fixed}
+.fjLayer>*{pointer-events:auto}
+.fjBallSvg{width:100%;height:100%;fill:#f0f6ff;stroke:#10233e;stroke-width:1.4;stroke-linejoin:round}
+.fjBallSvg path:not(:first-child){fill:none}.fjBallSvg .fjPatch{fill:#10233e}
+.fjFly{position:fixed;left:0;top:0;width:32px;height:32px;pointer-events:none;filter:drop-shadow(0 4px 6px #0008)}
+@keyframes fjPop{0%{transform:scale(1)}40%{transform:scale(1.55)}100%{transform:scale(1)}}
+.count.fjPop{display:inline-block;animation:fjPop .4s ease-out}
+.fjBadge{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%}
+.fjBadge svg,.fjYellow svg,.fjToast svg,.fjGoalBox svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fjBadge svg{width:24px;height:24px}.fjFilled{fill:currentColor!important}
+.fjGold{background:#fbd966;color:#142238}.fjRed{background:#3a1424;color:#ff6b80}.fjDash{border:1px dashed #397bb3;color:#69caff;width:64px;height:64px}.fjDash svg{width:36px;height:36px;filter:drop-shadow(0 0 6px #69caff88)}
+/* Diálogo 1 */
+.fjAdded{display:flex;gap:12px;align-items:center;margin:8px 0;padding:10px 12px;border-radius:12px;border:1px solid #fbd966;background:#0b203bf2;color:#f0f6ff;box-shadow:0 0 18px #fbd96633}
+.fjAdded b{display:block;font-style:italic;font-weight:950;letter-spacing:-.02em}.fjAdded small{color:#b8cce4}
+@keyframes fjIn{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
+.fjAdded.fjIn{animation:fjIn .25s ease-out}
+/* Diálogo 5 */
+.emptyCart[data-fj]{display:grid;justify-items:center;gap:8px}
+.fjTitle{font-size:1.15rem;font-style:italic;font-weight:950;letter-spacing:-.03em;color:inherit}
+.fjBtn{min-height:44px;padding:0 18px;border-radius:9px;font:inherit;font-weight:950;font-size:.95rem;cursor:pointer}
+.fjBtn:focus-visible,.fjClose button:focus-visible,.fjToast button:focus-visible{outline:3px solid #fbd966;outline-offset:3px}
+.fjGoldBtn{border:1px solid #fbd966;background:#fbd966;color:#142238}
+.fjGreenBtn{border:1px solid #0f7f44;background:#0f7f44;color:#fff;width:100%}
+.fjLineBtn{border:1px solid #397bb3;background:transparent;color:#cae7ff}
+.fjRedBtn{border:1px solid #ff6b80;background:transparent;color:#ffb3bd}
+/* Carga 4 */
+@keyframes fjShine{from{background-position:-320px 0}to{background-position:320px 0}}
+.fjSkel{display:flex;flex-direction:column;gap:8px;min-height:240px;padding:6px;border-radius:12px;border:1px solid #28659c55}
+.fjSkel i{display:block;border-radius:8px;background:linear-gradient(90deg,#123a63 0,#1d5287 40%,#123a63 80%) 0 0/640px 100%,#123a63;animation:fjShine 1.3s linear infinite}
+.fjSkel i:first-child{flex:1}.fjSkel i:nth-child(2){height:12px;width:85%}.fjSkel i:nth-child(3){height:12px;width:50%}
+/* Carga 2 */
+.fjMatch{position:relative;height:30px;margin:6px 0}
+.fjPitch{position:absolute;left:0;right:0;top:8px;height:14px;border-radius:7px;background:repeating-linear-gradient(90deg,#155c36 0 20px,#1a6b40 20px 40px);border:1px solid #2f8f5a}
+.fjHalf{position:absolute;left:50%;top:5px;width:2px;height:20px;background:#ffffffaa}
+.fjRoll{position:absolute;left:0;top:1px;width:28px;height:28px}
+@keyframes fjRoll{from{left:-4px;transform:rotate(0)}to{left:calc(100% - 24px);transform:rotate(720deg)}}
+.fjRoll{animation:fjRoll 1.6s linear infinite}
+/* Carga 3 */
+.fjPenal{display:grid;justify-items:center;gap:6px;padding:18px 0;text-align:center;color:#cae7ff}
+.fjGoalBox{position:relative;width:120px;height:96px;color:#f0f6ff}
+.fjGoalBox>svg{position:absolute;left:0;top:0;width:120px;height:72px;transform-origin:50% 100%}
+.fjShot{position:absolute;left:46px;top:66px;width:28px;height:28px}
+@keyframes fjShot{0%{transform:translate(0,0) scale(1)}55%,100%{transform:translate(0,-46px) scale(.6)}}
+@keyframes fjNet{0%,50%{transform:scale(1)}64%{transform:scale(1.08,1.12)}100%{transform:scale(1)}}
+.fjShot{animation:fjShot 1.4s cubic-bezier(.3,.6,.4,1) infinite}.fjGoalBox>svg{animation:fjNet 1.4s ease-out infinite}
+.fjBig{transform:scale(1.2);margin:10px auto 4px}
+/* Diálogos 2 y 4 */
+.fjDialog{width:min(460px,calc(100% - 20px));box-sizing:border-box;padding:22px 20px 18px;border-radius:16px;background:#0b203b;color:#f0f6ff;border:1px solid #3a97ce;box-shadow:0 0 26px #128ffa44;font-family:inherit}
+.fjDialog::backdrop{background:#020812b3}
+.fjDialog h2{margin:0 0 4px;font-size:1.25rem;font-style:italic;font-weight:950;letter-spacing:-.03em}
+.fjDialog p{margin:0 0 14px;color:#b8cce4;line-height:1.45;font-size:.92rem}
+.fjOk{border-color:#3ee59a;box-shadow:0 0 22px #2ee59d33;text-align:center}
+.fjBad{border-color:#ff6b80;box-shadow:0 0 22px #ff6b8033}
+.fjRow{display:flex;gap:14px;align-items:center;margin-bottom:6px}.fjRow p{margin:0}
+.fjPair{display:flex;gap:8px}.fjPair .fjBtn{flex:1}
+.fjClose{position:absolute;right:10px;top:10px}.fjClose button{width:44px;height:44px;border-radius:9px;border:1px solid #397bb3;background:transparent;color:#f0f6ff;font-size:1.4rem;line-height:1;cursor:pointer}
+@media(max-width:600px){.fjDialog[open]{margin:auto 0 0;width:100%;max-width:none;border-radius:16px 16px 0 0}.fjPair{flex-direction:column-reverse}}
+/* Animación 3 */
+.fjGol{position:absolute;inset:0;display:grid;place-items:center;overflow:hidden;pointer-events:none;z-index:5}
+.fjLayer>.fjGol{position:fixed}
+.fjGol b{font-size:clamp(40px,12vw,64px);font-weight:950;font-style:italic;letter-spacing:-.05em;color:#fbd966;text-shadow:0 4px 0 #b9252e;transform:rotate(-4deg);animation:fjGol 2.2s cubic-bezier(.3,1.4,.6,1) both}
+.fjGol i{position:absolute;top:-20px;width:8px;height:14px;border-radius:2px;animation:fjFall 1.8s linear both}
+@keyframes fjGol{0%{transform:scale(.3) rotate(-8deg);opacity:0}16%{transform:scale(1.12) rotate(-4deg);opacity:1}70%{transform:scale(1) rotate(-4deg);opacity:1}100%{transform:scale(1) rotate(-4deg);opacity:0}}
+@keyframes fjFall{from{transform:translateY(0) rotate(0)}to{transform:translateY(110vh) rotate(540deg)}}
+/* Diálogo 3 + Animación 4 */
+.fjYellow{display:flex;gap:8px;align-items:flex-start;margin:4px 0 2px;padding:8px 10px;border-radius:9px;background:#2b2610;color:#ffe9a3;font-size:.8rem;line-height:1.35}
+.fjYellow svg{flex:none;width:20px;height:20px;color:#fbd966;fill:#fbd966}
+.fjFoul{border-color:#fbd966!important;outline-color:#fbd966}
+@keyframes fjShake{0%{transform:rotate(0)}20%{transform:rotate(-2deg) translateX(-3px)}40%{transform:rotate(2deg) translateX(3px)}60%{transform:rotate(-1deg) translateX(-2px)}80%{transform:translateX(1px)}100%{transform:none}}
+.fjShake{animation:fjShake .45s ease-in-out;transform-origin:10% 50%}
+/* Animación 5 */
+@keyframes fjSweep{0%{left:0;width:0}45%{left:0;width:100%}100%{left:100%;width:0}}
+.fjSweep{position:absolute;top:0;bottom:0;left:0;width:0;z-index:3;border-radius:12px;pointer-events:none;background:repeating-linear-gradient(90deg,#155c36 0 26px,#1a6b40 26px 52px);animation:fjSweep .7s cubic-bezier(.6,0,.4,1) forwards}
+/* Diálogo 6 */
+.fjToast{position:fixed;left:50%;top:12px;transform:translateX(-50%);width:min(440px,calc(100% - 20px));box-sizing:border-box;display:flex;gap:12px;align-items:center;padding:8px 8px 8px 14px;border-radius:14px;background:#10233e;color:#f0f6ff;border:1px solid #69caff;box-shadow:0 8px 24px #0009;font-size:.88rem;line-height:1.35;animation:fjIn .25s ease-out}
+.fjToast svg{flex:none;width:24px;height:24px;color:#69caff}.fjToast span{flex:1}
+.fjToast.fjBad{border-color:#ff6b80}.fjToast.fjBad svg{color:#ff6b80}
+.fjToast button{flex:none;width:44px;height:44px;border-radius:9px;border:1px solid #397bb3;background:transparent;color:#f0f6ff;font-size:1.3rem;line-height:1;cursor:pointer}
+@media (prefers-reduced-motion: reduce){.fjSkel i,.fjRoll,.fjShot,.fjGoalBox>svg,.fjGol i,.fjShake,.fjSweep,.fjAdded.fjIn,.fjToast,.count.fjPop{animation:none}.fjGol b{animation:none;opacity:1}.fjShot{transform:translate(0,-46px) scale(.6)}}
