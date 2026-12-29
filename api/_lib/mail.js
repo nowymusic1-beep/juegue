@@ -20,7 +20,7 @@ Productos: ${clp(o.subtotal)}${o.discount ? `\nDescuento: −${clp(o.discount)}`
 Envío: ${o.shipping ? clp(o.shipping) : 'Gratis'}
 Total pagado: ${clp(o.total)}
 
-Despacho a: ${o.customer.address}, ${o.customer.comuna}, ${o.customer.region}
+${o.customer.address ? `Despacho a: ${o.customer.address}, ${o.customer.comuna}, ${o.customer.region}` : `Falta tu dirección de despacho (${o.customer.region}). ${link ? `Complétala aquí: ${link}` : 'Respóndenos con ella por WhatsApp.'}`}
 ${link ? `\nSigue tu pedido aquí: ${link}\n` : ''}
 ¿Dudas? Escríbenos por WhatsApp: https://wa.me/${WA()}
 

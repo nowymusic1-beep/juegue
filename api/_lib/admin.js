@@ -51,7 +51,8 @@ export async function run(d, action, input, q) {
       await releaseExpired(d);
       const counts = await d.query('select status, count(*)::int as n, coalesce(sum(total),0)::int as total from orders group by status');
       const review = await d.query("select count(*)::int as n from orders where review is not null and review<>'resuelto'");
-      return { checklist: await launchChecklist(d), counts, review: review[0].n, test: process.env.PAYMENT_PROVIDER === 'test' };
+      const noAddress = await d.query("select count(*)::int as n from orders where status='paid' and fulfillment in ('por_preparar','preparado') and (coalesce(customer->>'address','')='' or coalesce(customer->>'comuna','')='')");
+      return { checklist: await launchChecklist(d), counts, review: review[0].n, noAddress: noAddress[0].n, test: process.env.PAYMENT_PROVIDER === 'test' };
     }
     case 'metrics': return metricsReport(d, q);
     case 'orders': {
@@ -60,7 +61,7 @@ export async function run(d, action, input, q) {
       const rows = await d.query(`select id,code,status,payment_status,fulfillment,review,total,customer,created_at,paid_at,
         (select coalesce(sum(qty),0)::int from order_items i where i.order_id=o.id) as units from orders o
         where ($1::text is null or status=$1) order by created_at desc limit 200`, [st]);
-      return { orders: rows.map(r => ({ ...r, customer: { name: r.customer.name, comuna: r.customer.comuna, region: r.customer.region } })) };
+      return { orders: rows.map(r => ({ ...r, customer: { name: r.customer.name, comuna: r.customer.comuna || '', region: r.customer.region }, needsAddress: !(r.customer.comuna && r.customer.address) })) };
     }
     case 'order': {
       const [o] = await d.query('select * from orders where id=$1', [q.id]);
@@ -72,9 +73,10 @@ export async function run(d, action, input, q) {
     case 'order.update': {
       const f = input.fulfillment;
       if (f && !FULFILLMENT.includes(f)) throw httpError(400, 'Estado de despacho inválido.');
-      const [o] = await d.query('select status from orders where id=$1', [input.id]);
+      const [o] = await d.query('select status, customer from orders where id=$1', [input.id]);
       if (!o) throw httpError(404, 'Pedido no encontrado.');
       if (f && f !== 'por_preparar' && o.status !== 'paid') throw httpError(409, 'Solo se despachan pedidos pagados.');
+      if (f && f !== 'por_preparar' && !(o.customer?.comuna && o.customer?.address)) throw httpError(409, 'Falta la dirección del cliente. Pídesela por WhatsApp antes de preparar el despacho.');
       await d.query(`update orders set fulfillment=coalesce($2,fulfillment), tracking=$3, admin_note=$4,
         review=case when $5::boolean then 'resuelto' else review end where id=$1`,
         [input.id, f || null, text(input.tracking, 120) || null, text(input.admin_note, 500) || null, Boolean(input.resolveReview)]);

@@ -98,10 +98,38 @@ function cleanCustomer(c = {}) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(out.email)) bad.push('email');
   if (!/^\+?\d{8,12}$/.test(out.phone)) bad.push('phone');
   if (!REGIONS.includes(out.region)) bad.push('region');
-  if (!COMMUNES[out.region]?.includes(out.comuna)) bad.push('comuna');
-  if (out.address.length < 5) bad.push('address');
-  if (bad.length) throw Object.assign(httpError(400, 'Revisa los datos de despacho.'), { extra: { fields: bad } });
+  // La comuna y la dirección se pueden dar después de pagar (el envío se cobra por región).
+  // Si vienen, se validan igual que antes.
+  if (out.comuna || out.address) {
+    if (!COMMUNES[out.region]?.includes(out.comuna)) bad.push('comuna');
+    if (out.address.length < 5) bad.push('address');
+  }
+  if (bad.length) throw Object.assign(httpError(400, 'Revisa tus datos.'), { extra: { fields: bad } });
   return out;
+}
+
+export const hasAddress = c => Boolean(c?.comuna && c?.address);
+
+// ---------- Dirección después de pagar ----------
+const ADDRESS_OPEN = ['pending_payment', 'paid'];
+export async function saveAddress(d, code, token, input = {}) {
+  const s = (v, max) => String(v ?? '').trim().replace(/\s+/g, ' ').slice(0, max);
+  return d.tx(async t => {
+    const [o] = await t.query('select * from orders where code=$1 for update', [String(code ?? '')]);
+    if (!o || !token || o.token !== String(token)) throw httpError(404, 'No encontramos ese pedido.');
+    if (!ADDRESS_OPEN.includes(o.status)) throw httpError(409, 'Este pedido ya no está activo.');
+    if (['despachado', 'entregado'].includes(o.fulfillment)) throw httpError(409, 'Tu pedido ya salió. Escríbenos por WhatsApp para cambiar la dirección.');
+    const a = { comuna: s(input.comuna, 60), address: s(input.address, 160), notes: s(input.notes, 300) };
+    const bad = [];
+    if (!COMMUNES[o.region]?.includes(a.comuna)) bad.push('comuna');
+    if (a.address.length < 5) bad.push('address');
+    if (bad.length) throw Object.assign(httpError(400, 'Revisa la dirección.'), { extra: { fields: bad } });
+    const had = hasAddress(o.customer);
+    const customer = { ...o.customer, ...a };
+    await t.query('update orders set customer=$2::text::jsonb where id=$1', [o.id, JSON.stringify(customer)]);
+    await log(t, o.id, (had ? 'El cliente cambió la dirección: ' : 'El cliente completó la dirección: ') + `${a.address}, ${a.comuna}.`);
+    return { ok: true };
+  });
 }
 
 export async function checkout(d, input, { base, ip }) {
@@ -148,7 +176,7 @@ export async function checkout(d, input, { base, ip }) {
       values($1,$2,$3,'pending_payment',$4::text::jsonb,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [o.id, o.code, o.token, JSON.stringify(customer), o.region, o.subtotal, o.discount, o.shipping, o.total, o.coupon_code, prov.name, idem, ip, o.expires_at]);
     for (const l of lines) await t.query('insert into order_items(order_id,model_id,size,qty,unit_price,title) values($1,$2,$3,$4,$5,$6)', [o.id, l.model_id, l.size, l.qty, l.unit_price, l.title]);
-    await log(t, o.id, `Pedido creado. Total ${clp(o.total)} (productos ${clp(o.subtotal)}, descuento ${clp(o.discount)}, envío ${clp(o.shipping)}). Stock reservado.`);
+    await log(t, o.id, `Pedido creado. Total ${clp(o.total)} (productos ${clp(o.subtotal)}, descuento ${clp(o.discount)}, envío ${clp(o.shipping)}). Stock reservado.` + (hasAddress(customer) ? '' : ' Dirección: la completa el cliente después de pagar.'));
     return o;
   });
   return resumeCheckout(d, order, prov, base);
@@ -281,6 +309,7 @@ export async function orderForCustomer(d, code, token) {
   const [mail] = await d.query("select 1 from outbox where order_id=$1 and kind='confirmacion' and status='enviado' and error is null", [o.id]);
   return { emailSent: Boolean(mail), code: o.code, status: o.status, paymentStatus: o.payment_status, fulfillment: o.fulfillment, tracking: o.tracking,
     items, subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total,
-    customer: { name: o.customer.name, email: o.customer.email, comuna: o.customer.comuna, region: o.customer.region },
+    customer: { name: o.customer.name, email: o.customer.email, comuna: o.customer.comuna || '', region: o.customer.region, address: o.customer.address || '', notes: o.customer.notes || '' },
+    needsAddress: !hasAddress(o.customer), addressEditable: ADDRESS_OPEN.includes(o.status) && !['despachado', 'entregado'].includes(o.fulfillment),
     createdAt: o.created_at, paidAt: o.paid_at };
 }
