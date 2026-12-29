@@ -204,7 +204,12 @@ export async function releaseExpired(d) {
 export async function processNotification(d, providerName, note) {
   const prov = providerByName(providerName);
   const fresh = await d.query('insert into payment_events(provider,event_key,payment_id) values($1,$2,$3) on conflict do nothing returning event_key', [providerName, note.eventKey, note.paymentId]);
-  if (!fresh.length) return { duplicate: true };
+  if (!fresh.length) {
+    // Solo es repetida si ya se procesó. Si antes falló la consulta al proveedor, el reintento se vuelve a intentar
+    // (applyPayment bloquea el pedido y es idempotente).
+    const [seen] = await d.query('select result from payment_events where provider=$1 and event_key=$2', [providerName, note.eventKey]);
+    if (seen?.result) return { duplicate: true };
+  }
   const payment = await prov.getPayment(d, note.paymentId);
   const result = payment ? await applyPayment(d, providerName, payment) : 'pago_no_encontrado';
   await d.query('update payment_events set result=$3 where provider=$1 and event_key=$2', [providerName, note.eventKey, result]);
@@ -219,7 +224,7 @@ export async function applyPayment(d, providerName, p) {
     if (o.provider !== providerName) return 'proveedor_distinto';
     const status = p.status;
     if (o.status === 'paid' && status === 'approved') {
-      if (o.provider_ref !== p.id) { await t.query("update orders set review='pago_doble' where id=$1", [o.id]); await log(t, o.id, `Segundo pago aprobado (${p.id}) para un pedido ya pagado: revisar y reembolsar.`); return 'pago_doble'; }
+      if (o.provider_ref !== p.id || Number(p.amount) > o.total) { await t.query("update orders set review='pago_doble' where id=$1", [o.id]); await log(t, o.id, `Segundo pago aprobado (${p.id}) para un pedido ya pagado: revisar y reembolsar.`); return 'pago_doble'; }
       return 'ya_pagado';
     }
     if (status === 'approved') {
@@ -271,7 +276,8 @@ export async function orderForCustomer(d, code, token) {
     } catch (e) { console.error('consulta Mercado Pago', e.message); }
   }
   const items = await d.query('select model_id,size,qty,unit_price,title from order_items where order_id=$1', [o.id]);
-  return { code: o.code, status: o.status, paymentStatus: o.payment_status, fulfillment: o.fulfillment, tracking: o.tracking,
+  const [mail] = await d.query("select 1 from outbox where order_id=$1 and kind='confirmacion' and status='enviado' and error is null", [o.id]);
+  return { emailSent: Boolean(mail), code: o.code, status: o.status, paymentStatus: o.payment_status, fulfillment: o.fulfillment, tracking: o.tracking,
     items, subtotal: o.subtotal, discount: o.discount, shipping: o.shipping, total: o.total,
     customer: { name: o.customer.name, email: o.customer.email, comuna: o.customer.comuna, region: o.customer.region },
     createdAt: o.created_at, paidAt: o.paid_at };

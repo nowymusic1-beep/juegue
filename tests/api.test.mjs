@@ -190,3 +190,65 @@ test('reserva vencida sin pago libera el stock', async () => {
   assert.equal(d.order.status, 'expired');
   assert.equal(d.order.customer.phone, '+56987654321', 'teléfono normalizado');
 });
+
+test('si falla la consulta al proveedor, el reintento del mismo aviso sí confirma el pago', async () => {
+  const { db } = await import('../api/_lib/db.js');
+  const { processNotification } = await import('../api/_lib/store.js');
+  const d = await db();
+  const c = await api('/api/checkout', { method: 'POST', body: { idempotencyKey: key(), items: [{ model: 'pf-247768', size: 'S', qty: 1 }], customer: customer({ email: 'caida@example.com' }) } });
+  const { order } = await orderByCode(c.data.code);
+  await d.query("insert into test_payments(id,order_id,amount,currency,status) values('T-CAIDA',$1,$2,'CLP','approved')", [order.id, order.total]);
+  const note = { eventKey: 'T-CAIDA:0', paymentId: 'T-CAIDA' };
+  const caido = { ...d, query: (q, p) => q.includes('from test_payments') ? Promise.reject(new Error('proveedor caído')) : d.query(q, p) };
+  await assert.rejects(processNotification(caido, 'test', note), /caído/);
+  assert.equal((await processNotification(d, 'test', note)).result, 'pagado');
+  assert.equal((await processNotification(d, 'test', note)).duplicate, true);
+  const st = (await api('/api/order?code=' + c.data.code + '&t=' + c.data.token)).data;
+  assert.equal(st.status, 'paid'); assert.equal(st.emailSent, false, 'sin proveedor de correo no se afirma que se envió');
+});
+
+test('Orders: el aviso del pago interno no se confunde con un segundo pago', async () => {
+  const { db } = await import('../api/_lib/db.js');
+  const { applyPayment } = await import('../api/_lib/store.js');
+  const mp = await import('../api/_lib/payments/mercadopago.js');
+  const d = await db();
+  const c = await api('/api/checkout', { method: 'POST', body: { idempotencyKey: key(), items: [{ model: 'pf-247768', size: 'M', qty: 1 }], customer: customer({ email: 'orders@example.com' }) } });
+  const { order } = await orderByCode(c.data.code);
+  await d.query("update orders set provider='mercadopago', provider_ref='ORDTST9' where id=$1", [order.id]);
+  const real = globalThis.fetch;
+  let paid = order.total;
+  globalThis.fetch = async (url, init) => !String(url).startsWith('https://api.mercadopago.com') ? real(url, init) : new Response(JSON.stringify(url.includes('/v1/orders/')
+    ? { id: 'ORDTST9', status: 'processed', status_detail: 'accredited', total_paid_amount: String(paid), total_amount: String(order.total), currency: 'CLP', external_reference: order.id }
+    : { id: 998877, status: 'approved', transaction_amount: order.total, currency_id: 'CLP', external_reference: order.id }));
+  try {
+    assert.equal(await applyPayment(d, 'mercadopago', await mp.getPayment(d, 'order:ORDTST9')), 'pagado');
+    assert.equal(await applyPayment(d, 'mercadopago', await mp.getPayment(d, '998877')), 'ya_pagado');
+    assert.equal((await orderByCode(c.data.code)).order.review, null);
+    paid = order.total * 2;
+    assert.equal(await applyPayment(d, 'mercadopago', await mp.getPayment(d, '998877')), 'pago_doble', 'un cobro doble real sí avisa');
+  } finally { globalThis.fetch = real; }
+});
+
+test('guardar un producto no repone lo vendido mientras se editaba', async () => {
+  const save = (stock, stockBase) => adm('product.update', { id: 'pf-247768', title: 'Editada', price: 19990, active: true, stock, stockBase });
+  await adm('product.update', { id: 'pf-247768', price: 19990, active: true, stock: { L: 3 } });
+  await api('/api/checkout', { method: 'POST', body: { idempotencyKey: key(), items: [{ model: 'pf-247768', size: 'L', qty: 1 }], customer: customer({ email: 'edita@example.com' }) } });
+  assert.equal((await save({ L: 3 }, { L: 3 })).status, 200);
+  assert.equal(await stockOf('pf-247768', 'L'), 2, 'la talla sin cambios no se toca');
+  const choque = await save({ L: 5 }, { L: 3 });
+  assert.equal(choque.status, 409); assert.equal(choque.data.stock, 2);
+  assert.equal(await stockOf('pf-247768', 'L'), 2);
+  assert.equal((await save({ L: 5 }, { L: 2 })).status, 200);
+  assert.equal(await stockOf('pf-247768', 'L'), 5);
+});
+
+test('un cupón con fecha vale hasta el final de ese día en Chile', async () => {
+  const { couponDiscount } = await import('../api/_lib/pricing.js');
+  assert.equal((await adm('coupon.save', { code: 'FINDEANO', kind: 'pct', value: 10, expires_at: '2026-12-31' })).status, 200);
+  const cup = (await adm('coupons')).data.coupons.find(c => c.code === 'FINDEANO');
+  assert.equal(couponDiscount(cup, 20000, new Date('2026-12-31T23:30:00-03:00')).discount, 2000);
+  assert.match(couponDiscount(cup, 20000, new Date('2027-01-01T00:00:00-03:00')).error, /vencido/);
+  assert.equal((await adm('coupon.save', { code: 'SINFECHA', kind: 'pct', value: 10, expires_at: null })).status, 200);
+  assert.equal((await adm('coupons')).data.coupons.find(c => c.code === 'SINFECHA').expires_at, null);
+  assert.equal((await adm('coupon.save', { code: 'MALA', kind: 'pct', value: 10, expires_at: 'mañana' })).status, 400);
+});
